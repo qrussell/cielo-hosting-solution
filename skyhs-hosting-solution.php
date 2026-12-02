@@ -28,7 +28,7 @@ define( 'SKYHSHOSO_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 
 // Cielo patch set: extension hooks used by the Cielo Hosting Solution add-on.
 // Bump when the hook set changes. See CIELO-PATCHES.md.
-define( 'SKYHSHOSO_CIELO_HOOKS', 1 );
+define( 'SKYHSHOSO_CIELO_HOOKS', 2 );
 
 /**
  * The main plugin class

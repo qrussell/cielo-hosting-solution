@@ -254,6 +254,11 @@ class SkyHSHOSO_Dashboard_Shortcode {
         if ( 'wp_sites' === $active_tab && ! SkyHSHOSO_Settings::is_wp_sites_module_enabled() ) {
             $active_tab = 'dashboard';
         }
+
+        // Cielo patch: dashboard tabs added by add-ons. Each entry is
+        // slug => array( 'title' => ..., 'subtitle' => ... ); the content
+        // comes from the skyhshoso_dashboard_tab_{slug} action.
+        $addon_tabs = (array) apply_filters( 'skyhshoso_dashboard_tabs', array() );
         
         // Check if user is logged in
         $is_logged_in = is_user_logged_in();
@@ -333,6 +338,11 @@ class SkyHSHOSO_Dashboard_Shortcode {
                                         $header_title = __( 'Account', 'skyhs-hosting-solution' );
                                         $header_subtitle = __( 'Update your profile information, password, and manage your account settings.', 'skyhs-hosting-solution' );
                                         break;
+                                }
+                                // Cielo patch: add-on tab headers.
+                                if ( isset( $addon_tabs[ $active_tab ] ) ) {
+                                    $header_title    = isset( $addon_tabs[ $active_tab ]['title'] ) ? $addon_tabs[ $active_tab ]['title'] : $header_title;
+                                    $header_subtitle = isset( $addon_tabs[ $active_tab ]['subtitle'] ) ? $addon_tabs[ $active_tab ]['subtitle'] : $header_subtitle;
                                 }
                                 ?>
                                 <p class="skyhshoso-header-title"><?php echo esc_html( $header_title ); ?></p>
@@ -647,6 +657,8 @@ class SkyHSHOSO_Dashboard_Shortcode {
                                 </div>
                             </div>
                         </div>
+                        <?php elseif ( $is_logged_in && isset( $addon_tabs[ $active_tab ] ) ) : ?>
+                            <?php do_action( 'skyhshoso_dashboard_tab_' . sanitize_key( $active_tab ) ); // Cielo patch: add-on tab content. ?>
                         <?php elseif ($active_tab === 'skyhshoso_hosting') : ?>
                             <?php self::render_hosting_tab(); ?>
                         <?php elseif ($active_tab === 'domains') : ?>
