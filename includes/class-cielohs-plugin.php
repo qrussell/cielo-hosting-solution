@@ -42,6 +42,7 @@ final class Cielo_HS_Plugin {
 		require_once $dir . 'class-cielohs-provisioning.php';
 		require_once $dir . 'class-cielohs-client-sites.php';
 		require_once $dir . 'class-cielohs-external-cpanel.php';
+		require_once $dir . 'class-cielohs-client-tab.php';
 		require_once $dir . 'class-cielohs-paypal-cart.php';
 		require_once $dir . 'admin/class-cielohs-admin-fleet.php';
 
@@ -49,6 +50,7 @@ final class Cielo_HS_Plugin {
 		Cielo_HS_Provisioning::init();
 		Cielo_HS_Client_Sites::init();
 		Cielo_HS_External_CPanel::init();
+		Cielo_HS_Client_Tab::init();
 		Cielo_HS_PayPal_Cart::init();
 		Cielo_HS_Admin_Fleet::init();
 
@@ -69,7 +71,7 @@ final class Cielo_HS_Plugin {
 		if ( empty( self::$blockers ) && ! self::$has_hooks ) {
 			printf(
 				'<div class="notice notice-warning"><p>%s</p></div>',
-				esc_html__( 'Cielo Hosting Solution: this SkyHS copy does not have the Cielo hooks, so the WordPress sites and external cPanel panels will not appear on the client dashboard. Install the patched SkyHS build from the skyhs-upstream branch.', 'cielo-hosting-solution' )
+				esc_html__( 'Cielo Hosting Solution: this SkyHS copy does not have the current Cielo hooks, so some client dashboard panels or the All WordPress Sites tab will not appear. Install the latest patched SkyHS build from the skyhs-upstream branch.', 'cielo-hosting-solution' )
 			);
 		}
 	}

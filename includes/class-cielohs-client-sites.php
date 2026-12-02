@@ -56,10 +56,59 @@ final class Cielo_HS_Client_Sites {
 
 		$username = (string) get_post_meta( $hosting_id, 'skyhshoso_hosting_username', true );
 		if ( '' === $username ) {
-			self::render_free_subdomain( $hosting_id );
+			if ( Cielo_HS_Settings::get( 'free_subdomain' ) ) {
+				self::render_free_subdomain( $hosting_id );
+			}
 			return;
 		}
 
+		$is_owner    = (int) get_post_field( 'post_author', $hosting_id ) === get_current_user_id() || current_user_can( 'manage_options' );
+		$show_sites  = (bool) Cielo_HS_Settings::get( 'hosting_panel' );
+		$show_access = $is_owner && ( Cielo_HS_Settings::get( 'account_access' ) || Cielo_HS_Settings::get( 'allow_ssh' ) );
+		if ( ! $show_sites && ! $show_access ) {
+			return;
+		}
+		?>
+		<div class="cielohs-panel" data-hosting-id="<?php echo esc_attr( $hosting_id ); ?>">
+			<?php
+			if ( $show_sites ) {
+				self::render_sites_card( $hosting_id, __( 'WordPress sites', 'cielo-hosting-solution' ) );
+			}
+			if ( $show_access ) {
+				self::render_access_card();
+			}
+			?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * One hosting account on the client "All WordPress Sites" tab: its sites
+	 * and, when allowed, the install form. Nothing for accounts that are not
+	 * set up yet or not active.
+	 */
+	public static function render_overview_panel( $hosting_id, $manage_url = '' ) {
+		$hosting_id = (int) $hosting_id;
+		if ( ! Cielo_HS_Access::can_manage( $hosting_id ) || 'skyhshoso_hosting' !== get_post_type( $hosting_id ) ) {
+			return false;
+		}
+		if ( '' === (string) get_post_meta( $hosting_id, 'skyhshoso_hosting_username', true ) || ! Cielo_HS_Provisioning::subscription_allows_setup( $hosting_id ) ) {
+			return false;
+		}
+		$domain  = (string) get_post_meta( $hosting_id, 'skyhshoso_hosting_domain', true );
+		$heading = get_post_field( 'post_title', $hosting_id ) . ( $domain ? ' · ' . $domain : '' );
+		?>
+		<div class="cielohs-panel" data-hosting-id="<?php echo esc_attr( $hosting_id ); ?>">
+			<?php self::render_sites_card( $hosting_id, $heading, $manage_url ); ?>
+		</div>
+		<?php
+		return true;
+	}
+
+	/**
+	 * Sites list plus the install form (when clients may add sites).
+	 */
+	private static function render_sites_card( $hosting_id, $heading, $manage_url = '' ) {
 		$primary  = (string) get_post_meta( $hosting_id, 'skyhshoso_hosting_domain', true );
 		$bases    = Cielo_HS_Settings::base_domains();
 		if ( $primary && ! in_array( $primary, $bases, true ) ) {
@@ -69,20 +118,25 @@ final class Cielo_HS_Client_Sites {
 		$default  = (string) Cielo_HS_Settings::get( 'default_engine' );
 		$labels   = Cielo_HS_Settings::engine_labels();
 		$sets     = Cielo_HS_Settings::allowed_wpt_sets();
-		$is_owner = (int) get_post_field( 'post_author', $hosting_id ) === get_current_user_id() || current_user_can( 'manage_options' );
+		$install  = (bool) Cielo_HS_Settings::get( 'client_install' );
 		?>
-		<div class="cielohs-panel" data-hosting-id="<?php echo esc_attr( $hosting_id ); ?>">
 			<div class="cielohs-card">
 				<div class="cielohs-card-head">
-					<h3><?php esc_html_e( 'WordPress sites', 'cielo-hosting-solution' ); ?></h3>
+					<h3><?php echo esc_html( $heading ); ?></h3>
 					<div class="cielohs-actions">
+						<?php if ( $manage_url ) : ?>
+							<a class="skyhshoso-button skyhshoso-button-secondary" href="<?php echo esc_url( $manage_url ); ?>"><?php esc_html_e( 'Manage hosting', 'cielo-hosting-solution' ); ?></a>
+						<?php endif; ?>
 						<button type="button" class="skyhshoso-button skyhshoso-button-secondary cielohs-refresh-sites"><?php esc_html_e( 'Refresh', 'cielo-hosting-solution' ); ?></button>
-						<button type="button" class="skyhshoso-button skyhshoso-button-primary cielohs-toggle" data-target="#cielohs-install-<?php echo esc_attr( $hosting_id ); ?>"><?php esc_html_e( 'Install WordPress', 'cielo-hosting-solution' ); ?></button>
+						<?php if ( $install ) : ?>
+							<button type="button" class="skyhshoso-button skyhshoso-button-primary cielohs-toggle" data-target="#cielohs-install-<?php echo esc_attr( $hosting_id ); ?>"><?php esc_html_e( 'Install WordPress', 'cielo-hosting-solution' ); ?></button>
+						<?php endif; ?>
 					</div>
 				</div>
 
 				<div class="cielohs-sites" aria-live="polite"><p class="cielohs-muted"><?php esc_html_e( 'Looking for WordPress sites…', 'cielo-hosting-solution' ); ?></p></div>
 
+				<?php if ( $install ) : ?>
 				<form class="cielohs-install cielohs-form" id="cielohs-install-<?php echo esc_attr( $hosting_id ); ?>" hidden>
 					<h4><?php esc_html_e( 'Install WordPress', 'cielo-hosting-solution' ); ?></h4>
 					<fieldset class="cielohs-field">
@@ -148,11 +202,19 @@ final class Cielo_HS_Client_Sites {
 					</div>
 					<div class="cielohs-result" aria-live="polite"></div>
 				</form>
+				<?php endif; ?>
 			</div>
+		<?php
+	}
 
-			<?php if ( $is_owner ) : ?>
+	/**
+	 * cPanel password and SSH, for the hosting owner.
+	 */
+	private static function render_access_card() {
+		?>
 				<div class="cielohs-card">
 					<div class="cielohs-card-head"><h3><?php esc_html_e( 'Account access', 'cielo-hosting-solution' ); ?></h3></div>
+					<?php if ( Cielo_HS_Settings::get( 'account_access' ) ) : ?>
 					<form class="cielohs-form cielohs-password-form">
 						<label class="cielohs-field"><?php esc_html_e( 'New cPanel password', 'cielo-hosting-solution' ); ?>
 							<input type="password" name="password" minlength="10" autocomplete="new-password" required>
@@ -160,6 +222,7 @@ final class Cielo_HS_Client_Sites {
 						<div class="cielohs-actions"><button type="submit" class="skyhshoso-button skyhshoso-button-secondary"><?php esc_html_e( 'Change password', 'cielo-hosting-solution' ); ?></button></div>
 						<div class="cielohs-result" aria-live="polite"></div>
 					</form>
+					<?php endif; ?>
 					<?php if ( Cielo_HS_Settings::get( 'allow_ssh' ) ) : ?>
 						<form class="cielohs-form cielohs-ssh-form">
 							<p class="cielohs-muted"><?php esc_html_e( 'SSH lets you connect to the account from a terminal.', 'cielo-hosting-solution' ); ?></p>
@@ -171,8 +234,6 @@ final class Cielo_HS_Client_Sites {
 						</form>
 					<?php endif; ?>
 				</div>
-			<?php endif; ?>
-		</div>
 		<?php
 	}
 
@@ -223,7 +284,20 @@ final class Cielo_HS_Client_Sites {
 	public static function ajax_list_sites() {
 		$hosting_id = Cielo_HS_Access::verify_client_request();
 		$account    = self::account_or_fail( $hosting_id );
+		$sites      = self::collect_sites( $account );
+		if ( is_wp_error( $sites ) ) {
+			wp_send_json_error( array( 'message' => $sites->get_error_message() ) );
+		}
+		wp_send_json_success( array( 'sites' => $sites ) );
+	}
 
+	/**
+	 * WordPress sites on an account: WP Toolkit's list plus a file scan.
+	 *
+	 * @param array $account From Cielo_HS_WHM::for_hosting().
+	 * @return array[]|WP_Error Each with a url.
+	 */
+	private static function collect_sites( $account ) {
 		$sites = array();
 		$wpt   = Cielo_HS_WHM::wpt_installations( $account['server_id'], $account['username'] );
 		if ( ! is_wp_error( $wpt ) ) {
@@ -238,10 +312,10 @@ final class Cielo_HS_Client_Sites {
 				$sites[ untrailingslashit( $site['url'] ) ] = array( 'url' => untrailingslashit( $site['url'] ) );
 			}
 		} elseif ( is_wp_error( $wpt ) ) {
-			wp_send_json_error( array( 'message' => $found->get_error_message() ) );
+			return $found;
 		}
 		ksort( $sites );
-		wp_send_json_success( array( 'sites' => array_values( $sites ) ) );
+		return array_values( $sites );
 	}
 
 	public static function ajax_wp_login() {
@@ -258,7 +332,22 @@ final class Cielo_HS_Client_Sites {
 
 	public static function ajax_install_wp() {
 		$hosting_id = Cielo_HS_Access::verify_client_request();
-		$account    = self::account_or_fail( $hosting_id );
+		if ( ! Cielo_HS_Settings::get( 'client_install' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Adding WordPress sites is turned off.', 'cielo-hosting-solution' ) ), 403 );
+		}
+		$account = self::account_or_fail( $hosting_id );
+		$max     = (int) Cielo_HS_Settings::get( 'max_sites' );
+		if ( $max > 0 ) {
+			$existing = self::collect_sites( $account );
+			if ( ! is_wp_error( $existing ) && count( $existing ) >= $max ) {
+				wp_send_json_error(
+					array(
+						/* translators: %d: site limit. */
+						'message' => sprintf( _n( 'This hosting plan allows %d WordPress site.', 'This hosting plan allows %d WordPress sites.', $max, 'cielo-hosting-solution' ), $max ),
+					)
+				);
+			}
+		}
 		$session    = $account['session'];
 		$primary    = Cielo_HS_Access::clean_domain( $account['domain'] );
 
@@ -587,6 +676,9 @@ final class Cielo_HS_Client_Sites {
 	public static function ajax_reset_password() {
 		$hosting_id = Cielo_HS_Access::verify_client_request();
 		self::require_owner( $hosting_id );
+		if ( ! Cielo_HS_Settings::get( 'account_access' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Password changes are turned off on this site.', 'cielo-hosting-solution' ) ) );
+		}
 		$account = self::account_or_fail( $hosting_id );
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- nonce verified; passwords are used verbatim.
 		$password = isset( $_POST['password'] ) ? (string) wp_unslash( $_POST['password'] ) : '';

@@ -1,7 +1,8 @@
 <?php
 /**
  * Admin page "WordPress Fleet" under the SkyHS menu: WordPress installs on
- * every WHM server, matched to hosting records and subscriptions.
+ * every WHM server, matched to hosting records and subscriptions, plus
+ * (optional) SkyHS's own WordPress Sites manager for billed site records.
  *
  * @package Cielo_Hosting_Solution
  */
@@ -20,6 +21,9 @@ final class Cielo_HS_Admin_Fleet {
 	}
 
 	public static function menu() {
+		if ( ! self::tabs() ) {
+			return;
+		}
 		add_submenu_page(
 			'skyhshoso-dashboard',
 			__( 'WordPress Fleet', 'cielo-hosting-solution' ),
@@ -30,8 +34,52 @@ final class Cielo_HS_Admin_Fleet {
 		);
 	}
 
+	/**
+	 * The billed WordPress Sites tab: on in Cielo settings, and SkyHS has its
+	 * WP Sites module loaded.
+	 */
+	public static function wp_sites_tab_enabled() {
+		return Cielo_HS_Settings::get( 'fleet_wp_sites' )
+			&& class_exists( 'SkyHSHOSO_WP_Site_Manager' )
+			&& Cielo_HS_Settings::skyhs_wp_sites_on();
+	}
+
+	/** Tabs turned on in Cielo settings, as slug => label. */
+	private static function tabs() {
+		$tabs = array();
+		if ( Cielo_HS_Settings::get( 'fleet_billing' ) ) {
+			$tabs['billing'] = __( 'Database & Billing', 'cielo-hosting-solution' );
+		}
+		if ( Cielo_HS_Settings::get( 'fleet_live' ) ) {
+			$tabs['fleet'] = __( 'Live Fleet', 'cielo-hosting-solution' );
+		}
+		if ( self::wp_sites_tab_enabled() ) {
+			$tabs['wp-sites'] = __( 'Billed WP Sites', 'cielo-hosting-solution' );
+		}
+		return $tabs;
+	}
+
+	private static function current_tab() {
+		$tabs = self::tabs();
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only tab switch.
+		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
+		if ( isset( $tabs[ $tab ] ) ) {
+			return $tab;
+		}
+		$keys = array_keys( $tabs );
+		return $keys ? $keys[0] : '';
+	}
+
 	public static function enqueue( $hook ) {
 		if ( false === strpos( (string) $hook, self::PAGE ) ) {
+			return;
+		}
+		$tab = self::current_tab();
+		if ( 'wp-sites' === $tab ) {
+			self::enqueue_wp_sites();
+			return;
+		}
+		if ( '' === $tab ) {
 			return;
 		}
 		wp_enqueue_script( 'cielohs-admin-fleet', CIELOHS_URL . 'assets/js/cielohs-admin-fleet.js', array( 'jquery' ), CIELOHS_VERSION, true );
@@ -56,6 +104,35 @@ final class Cielo_HS_Admin_Fleet {
 				),
 			)
 		);
+	}
+
+	/**
+	 * SkyHS only loads its WP Sites assets on its own page, so load them here
+	 * and print its subscription edit modal, which checks the page slug.
+	 */
+	private static function enqueue_wp_sites() {
+		SkyHSHOSO_WP_Site_Manager::instance()->enqueue_scripts( 'skyhshoso-wp-sites' );
+		if ( class_exists( 'SkyHSHOSO_Subscription_Admin' ) ) {
+			$subs = SkyHSHOSO_Subscription_Admin::instance();
+			$subs->enqueue_scripts( 'skyhshoso-wp-sites' );
+			if ( method_exists( $subs, 'maybe_render_edit_modal' ) ) {
+				add_action(
+					'admin_footer',
+					static function () use ( $subs ) {
+						// phpcs:disable WordPress.Security.NonceVerification.Recommended -- page slug swap for SkyHS's own check.
+						$page          = isset( $_GET['page'] ) ? $_GET['page'] : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+						$_GET['page'] = 'skyhshoso-wp-sites';
+						$subs->maybe_render_edit_modal();
+						if ( null === $page ) {
+							unset( $_GET['page'] );
+						} else {
+							$_GET['page'] = $page;
+						}
+						// phpcs:enable
+					}
+				);
+			}
+		}
 	}
 
 	private static function servers() {
@@ -128,17 +205,24 @@ final class Cielo_HS_Admin_Fleet {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only tab switch.
-		$tab = isset( $_GET['tab'] ) && 'fleet' === sanitize_key( wp_unslash( $_GET['tab'] ) ) ? 'fleet' : 'billing';
+		$tab = self::current_tab();
 		$url = admin_url( 'admin.php?page=' . self::PAGE );
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'WordPress Fleet', 'cielo-hosting-solution' ); ?></h1>
 			<p><?php esc_html_e( 'WordPress installs found on your WHM servers. Data comes live from WP Toolkit on each server.', 'cielo-hosting-solution' ); ?></p>
 			<h2 class="nav-tab-wrapper">
-				<a href="<?php echo esc_url( add_query_arg( 'tab', 'billing', $url ) ); ?>" class="nav-tab <?php echo 'billing' === $tab ? 'nav-tab-active' : ''; ?>"><?php esc_html_e( 'Database & Billing', 'cielo-hosting-solution' ); ?></a>
-				<a href="<?php echo esc_url( add_query_arg( 'tab', 'fleet', $url ) ); ?>" class="nav-tab <?php echo 'fleet' === $tab ? 'nav-tab-active' : ''; ?>"><?php esc_html_e( 'Live Fleet', 'cielo-hosting-solution' ); ?></a>
+				<?php foreach ( self::tabs() as $slug => $label ) : ?>
+					<a href="<?php echo esc_url( add_query_arg( 'tab', $slug, $url ) ); ?>" class="nav-tab <?php echo $slug === $tab ? 'nav-tab-active' : ''; ?>"><?php echo esc_html( $label ); ?></a>
+				<?php endforeach; ?>
 			</h2>
+			<?php if ( 'wp-sites' === $tab ) : ?>
+				<?php SkyHSHOSO_WP_Site_Manager::instance()->render_page(); ?>
+			</div>
+				<?php
+				return;
+			endif;
+			?>
 			<p><button type="button" class="button button-primary" id="cielohs-fleet-refresh"><?php esc_html_e( 'Refresh', 'cielo-hosting-solution' ); ?></button></p>
 
 			<?php if ( 'billing' === $tab ) : ?>

@@ -19,10 +19,14 @@ An add-on for SkyHS Hosting Solution. It adds to the SkyHS client dashboard and 
 * Install WordPress with WP Toolkit or Installatron, log in to it with one click, and change its domain.
 * Reset the cPanel password and, if allowed, turn on SSH.
 * Link external cPanel accounts and manage their WordPress sites.
-* A "WordPress Fleet" admin page listing WordPress installs on every WHM server with their billing.
+* A "WordPress Fleet" admin page listing WordPress installs on every WHM server with their billing, with an optional tab for managing billed WordPress site records.
 * A strict PayPal cart mode where hosting plans are checked out on their own.
 
-Requires SkyHS Hosting Solution 1.0.8 or later with the Cielo hook patches.
+* An "All WordPress Sites" client tab across every hosting account.
+
+Choose how clients get WordPress sites under SkyHS > Settings > Cielo: included with hosting, billed per site (SkyHS site plans), or both. Every client panel and admin tab can be turned on or off.
+
+Requires SkyHS Hosting Solution 1.0.8 or later with the Cielo hook patches (hooks version 2).
 
 == Changelog ==
 

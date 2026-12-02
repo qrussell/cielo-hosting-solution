@@ -33,7 +33,50 @@ final class Cielo_HS_Settings {
 			'wpt_sets_allowed' => array(),
 			'paypal_strict'    => 1,
 			'allow_ssh'        => 0,
+			'wp_model'         => 'both',
+			'client_tab'       => 1,
+			'hide_skyhs_tab'   => 0,
+			'hosting_panel'    => 1,
+			'client_install'   => 1,
+			'max_sites'        => 0,
+			'free_subdomain'   => 1,
+			'external_cpanel'  => 1,
+			'account_access'   => 1,
+			'fleet_billing'    => 1,
+			'fleet_live'       => 1,
+			'fleet_wp_sites'   => 1,
 		);
+	}
+
+	/** Switches set by each WordPress sites model; "custom" leaves them alone. */
+	const MODELS = array(
+		'hosting' => array(
+			'client_tab'     => 1,
+			'client_install' => 1,
+			'hide_skyhs_tab' => 1,
+			'fleet_wp_sites' => 0,
+		),
+		'billed'  => array(
+			'client_tab'     => 0,
+			'client_install' => 0,
+			'hide_skyhs_tab' => 0,
+			'fleet_wp_sites' => 1,
+		),
+		'both'    => array(
+			'client_tab'     => 1,
+			'client_install' => 1,
+			'hide_skyhs_tab' => 0,
+			'fleet_wp_sites' => 1,
+		),
+	);
+
+	/** On/off switches, in the order the settings form shows them. */
+	const SWITCHES = array( 'client_tab', 'hide_skyhs_tab', 'hosting_panel', 'client_install', 'free_subdomain', 'external_cpanel', 'account_access', 'allow_ssh', 'fleet_billing', 'fleet_live', 'fleet_wp_sites', 'paypal_strict' );
+
+	/** Whether SkyHS has its billed WP Sites module turned on. */
+	public static function skyhs_wp_sites_on() {
+		return class_exists( 'SkyHSHOSO_Settings' )
+			&& ( ! method_exists( 'SkyHSHOSO_Settings', 'is_wp_sites_module_enabled' ) || SkyHSHOSO_Settings::is_wp_sites_module_enabled() );
 	}
 
 	public static function get( $key = null ) {
@@ -126,8 +169,15 @@ final class Cielo_HS_Settings {
 
 		$out['wpt_sets_allowed'] = isset( $input['wpt_sets_allowed'] ) ? array_values( array_filter( array_map( 'absint', (array) $input['wpt_sets_allowed'] ) ) ) : array();
 
-		$out['paypal_strict'] = empty( $input['paypal_strict'] ) ? 0 : 1;
-		$out['allow_ssh']     = empty( $input['allow_ssh'] ) ? 0 : 1;
+		foreach ( self::SWITCHES as $key ) {
+			$out[ $key ] = empty( $input[ $key ] ) ? 0 : 1;
+		}
+		$model           = isset( $input['wp_model'] ) ? sanitize_key( $input['wp_model'] ) : 'custom';
+		$out['wp_model'] = isset( self::MODELS[ $model ] ) ? $model : 'custom';
+		if ( 'custom' !== $out['wp_model'] ) {
+			$out = array_merge( $out, self::MODELS[ $out['wp_model'] ] );
+		}
+		$out['max_sites'] = isset( $input['max_sites'] ) ? min( 999, absint( $input['max_sites'] ) ) : 0;
 		return $out;
 	}
 
@@ -191,21 +241,51 @@ final class Cielo_HS_Settings {
 				</p>
 			</div>
 
+			<h3><?php esc_html_e( 'How clients get WordPress sites', 'cielo-hosting-solution' ); ?></h3>
 			<div class="skyhshoso-wizard-form-group">
-				<label><?php esc_html_e( 'Client SSH switch', 'cielo-hosting-solution' ); ?></label>
-				<label style="font-weight:400;">
-					<input type="checkbox" name="<?php echo esc_attr( self::OPTION ); ?>[allow_ssh]" value="1" <?php checked( ! empty( $o['allow_ssh'] ) ); ?> />
-					<?php esc_html_e( 'Let hosting owners turn SSH access on and off from their dashboard.', 'cielo-hosting-solution' ); ?>
-				</label>
+				<label for="cielohs-wp-model"><?php esc_html_e( 'WordPress sites model', 'cielo-hosting-solution' ); ?></label>
+				<select id="cielohs-wp-model" name="<?php echo esc_attr( self::OPTION ); ?>[wp_model]">
+					<option value="hosting" <?php selected( $o['wp_model'], 'hosting' ); ?>><?php esc_html_e( 'Included with hosting: clients add sites to their hosting accounts, no per-site billing', 'cielo-hosting-solution' ); ?></option>
+					<option value="billed" <?php selected( $o['wp_model'], 'billed' ); ?>><?php esc_html_e( 'Billed per site: each WordPress site is its own SkyHS plan', 'cielo-hosting-solution' ); ?></option>
+					<option value="both" <?php selected( $o['wp_model'], 'both' ); ?>><?php esc_html_e( 'Both: sites on hosting accounts and billed site plans', 'cielo-hosting-solution' ); ?></option>
+					<option value="custom" <?php selected( $o['wp_model'], 'custom' ); ?>><?php esc_html_e( 'Custom: use the switches below', 'cielo-hosting-solution' ); ?></option>
+				</select>
+				<p class="description">
+					<?php esc_html_e( 'Picking a model sets the switches marked with * below. Changing one of those switches by hand switches the model to Custom.', 'cielo-hosting-solution' ); ?>
+					<?php if ( ! self::skyhs_wp_sites_on() ) : ?>
+						<br><strong><?php esc_html_e( 'The SkyHS WP Sites module is off, so billed site plans, their dashboard tab and the Billed WP Sites admin tab are not available. Turn it on in the SkyHS settings to sell sites per plan.', 'cielo-hosting-solution' ); ?></strong>
+					<?php endif; ?>
+				</p>
 			</div>
 
+			<h3><?php esc_html_e( 'Client dashboard', 'cielo-hosting-solution' ); ?></h3>
+			<?php
+			self::switch_row( 'client_tab', __( 'WordPress tab', 'cielo-hosting-solution' ), __( 'Adds an "All WordPress Sites" tab listing every site across the client\'s hosting accounts, connected external cPanel accounts and billed site plans, with one-click login. Needs SkyHS hooks version 2.', 'cielo-hosting-solution' ), true );
+			self::switch_row( 'hide_skyhs_tab', __( 'Hide the SkyHS WP Sites tab', 'cielo-hosting-solution' ), __( 'Hides the SkyHS tab where clients buy and manage billed site plans. Existing billed sites still show in the WordPress tab.', 'cielo-hosting-solution' ), true );
+			self::switch_row( 'hosting_panel', __( 'WordPress panel on each hosting account', 'cielo-hosting-solution' ), __( 'Lists the WordPress sites on a hosting account below its details, with login and domain change.', 'cielo-hosting-solution' ) );
+			self::switch_row( 'client_install', __( 'Clients can add WordPress sites to hosting', 'cielo-hosting-solution' ), __( 'Shows the Install WordPress form. Sites added this way are covered by the hosting plan, not billed per site.', 'cielo-hosting-solution' ), true );
+			?>
 			<div class="skyhshoso-wizard-form-group">
-				<label><?php esc_html_e( 'PayPal Standard checkout', 'cielo-hosting-solution' ); ?></label>
-				<label style="font-weight:400;">
-					<input type="checkbox" name="<?php echo esc_attr( self::OPTION ); ?>[paypal_strict]" value="1" <?php checked( ! empty( $o['paypal_strict'] ) ); ?> />
-					<?php esc_html_e( 'One hosting subscription per order: adding a hosting plan empties the cart, other products cannot join it, and the customer goes straight to checkout. Use this when your PayPal account has no Reference Transactions.', 'cielo-hosting-solution' ); ?>
-				</label>
+				<label for="cielohs-max-sites"><?php esc_html_e( 'Most WordPress sites per hosting account', 'cielo-hosting-solution' ); ?></label>
+				<input type="number" id="cielohs-max-sites" min="0" max="999" name="<?php echo esc_attr( self::OPTION ); ?>[max_sites]" value="<?php echo esc_attr( $o['max_sites'] ); ?>" style="width:90px;" />
+				<p class="description"><?php esc_html_e( 'Clients cannot install more once an account has this many WordPress sites. 0 means no limit.', 'cielo-hosting-solution' ); ?></p>
 			</div>
+			<?php
+			self::switch_row( 'free_subdomain', __( 'Free subdomain setup', 'cielo-hosting-solution' ), __( 'Hosting bought without a domain can be set up on one of the base domains above.', 'cielo-hosting-solution' ) );
+			self::switch_row( 'external_cpanel', __( 'External cPanel accounts', 'cielo-hosting-solution' ), __( 'Clients can connect cPanel accounts hosted elsewhere and manage their WordPress sites.', 'cielo-hosting-solution' ) );
+			self::switch_row( 'account_access', __( 'cPanel password change', 'cielo-hosting-solution' ), __( 'Hosting owners can set a new cPanel password from the dashboard.', 'cielo-hosting-solution' ) );
+			self::switch_row( 'allow_ssh', __( 'Client SSH switch', 'cielo-hosting-solution' ), __( 'Hosting owners can turn SSH access on and off from their dashboard.', 'cielo-hosting-solution' ) );
+			?>
+
+			<h3><?php esc_html_e( 'Admin WordPress Fleet page', 'cielo-hosting-solution' ); ?></h3>
+			<?php
+			self::switch_row( 'fleet_billing', __( 'Database & Billing tab', 'cielo-hosting-solution' ), __( 'Sites on accounts that have a hosting record, with the subscription that pays for them.', 'cielo-hosting-solution' ) );
+			self::switch_row( 'fleet_live', __( 'Live Fleet tab', 'cielo-hosting-solution' ), __( 'Every WordPress site on every server, grouped by cPanel account.', 'cielo-hosting-solution' ) );
+			self::switch_row( 'fleet_wp_sites', __( 'Billed WP Sites tab', 'cielo-hosting-solution' ), __( 'The SkyHS WordPress Sites manager, for adding, suspending and deleting billed site plans. Needs the SkyHS WP Sites module.', 'cielo-hosting-solution' ), true );
+			?>
+
+			<h3><?php esc_html_e( 'Checkout', 'cielo-hosting-solution' ); ?></h3>
+			<?php self::switch_row( 'paypal_strict', __( 'PayPal Standard checkout', 'cielo-hosting-solution' ), __( 'One hosting subscription per order: adding a hosting plan empties the cart, other products cannot join it, and the customer goes straight to checkout. Use this when your PayPal account has no Reference Transactions.', 'cielo-hosting-solution' ) ); ?>
 
 			<div class="skyhshoso-wizard-actions">
 				<div></div>
@@ -214,6 +294,18 @@ final class Cielo_HS_Settings {
 		</form>
 		<script>
 		jQuery( function ( $ ) {
+			var models = <?php echo wp_json_encode( self::MODELS ); ?>;
+			var opt = <?php echo wp_json_encode( self::OPTION ); ?>;
+			$( '#cielohs-wp-model' ).on( 'change', function () {
+				var m = models[ $( this ).val() ];
+				if ( ! m ) { return; }
+				$.each( m, function ( key, on ) {
+					$( 'input[name="' + opt + '[' + key + ']"]' ).prop( 'checked', !! on );
+				} );
+			} );
+			$( '.cielohs-model-switch' ).on( 'change', function () {
+				$( '#cielohs-wp-model' ).val( 'custom' );
+			} );
 			$( '#cielohs-sync-sets' ).on( 'click', function () {
 				var $btn = $( this ), $out = $( '#cielohs-sync-sets-result' );
 				$btn.prop( 'disabled', true );
@@ -227,6 +319,22 @@ final class Cielo_HS_Settings {
 			} );
 		} );
 		</script>
+		<?php
+	}
+
+	/**
+	 * One checkbox row. $model marks switches the WordPress sites model sets.
+	 */
+	private static function switch_row( $key, $label, $help, $model = false ) {
+		$on = ! empty( self::get( $key ) );
+		?>
+		<div class="skyhshoso-wizard-form-group">
+			<label><?php echo esc_html( $label . ( $model ? ' *' : '' ) ); ?></label>
+			<label style="font-weight:400;">
+				<input type="checkbox" class="<?php echo $model ? 'cielohs-model-switch' : ''; ?>" name="<?php echo esc_attr( self::OPTION . '[' . $key . ']' ); ?>" value="1" <?php checked( $on ); ?> />
+				<?php echo esc_html( $help ); ?>
+			</label>
+		</div>
 		<?php
 	}
 
