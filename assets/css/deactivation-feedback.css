@@ -1,0 +1,149 @@
+/**
+ * Deactivation Feedback Modal Styles
+ */
+.skyhshoso-modal-overlay {
+    display: none;
+    position: fixed;
+    z-index: 100000;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.6);
+    overflow-y: auto;
+}
+
+.skyhshoso-modal-overlay.active {
+    display: block;
+}
+
+.skyhshoso-modal-wrapper {
+    position: absolute;
+    top: 10%;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 520px;
+    width: 90%;
+}
+
+.skyhshoso-modal-content {
+    background: #fff;
+    border-radius: 6px;
+    box-shadow: 0 5px 30px rgba(0, 0, 0, 0.2);
+    padding: 28px 30px 24px;
+    position: relative;
+}
+
+.skyhshoso-modal-close {
+    position: absolute;
+    top: 14px;
+    right: 18px;
+    color: #666;
+    cursor: pointer;
+    font-size: 22px;
+    line-height: 1;
+    text-decoration: none;
+}
+
+.skyhshoso-modal-close:hover {
+    color: #333;
+}
+
+.skyhshoso-modal-content h3 {
+    margin: 0 0 18px;
+    font-size: 16px;
+    font-weight: 600;
+    color: #1d2327;
+}
+
+.skyhshoso-modal-body {
+    margin-bottom: 20px;
+}
+
+.skyhshoso-reason-wrapper {
+    margin-bottom: 16px;
+}
+
+.skyhshoso-reason-wrapper label {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 13px;
+    color: #3c434a;
+}
+
+.skyhshoso-reason-wrapper input[type="radio"] {
+    margin-right: 6px;
+}
+
+.skyhshoso-details-wrapper {
+    margin-bottom: 16px;
+}
+
+.skyhshoso-details-wrapper textarea {
+    width: 100%;
+    min-height: 70px;
+    padding: 8px;
+    border: 1px solid #8c8f94;
+    border-radius: 4px;
+    font-size: 13px;
+    resize: vertical;
+}
+
+.skyhshoso-consent-wrapper {
+    margin-bottom: 16px;
+    padding: 12px;
+    background: #f6f7f7;
+    border-radius: 4px;
+    border: 1px solid #ddd;
+}
+
+.skyhshoso-consent-wrapper p {
+    margin: 0 0 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #1d2327;
+}
+
+.skyhshoso-consent-wrapper label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 12px;
+    color: #50575e;
+    line-height: 1.4;
+}
+
+.skyhshoso-consent-wrapper input[type="checkbox"] {
+    margin-right: 6px;
+}
+
+.skyhshoso-modal-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.skyhshoso-modal-footer .button {
+    min-height: 32px;
+}
+
+.skyhshoso-modal-footer .skyhshoso-modal-skip {
+    color: #a7aaad;
+    text-decoration: none;
+    font-size: 12px;
+}
+
+.skyhshoso-modal-footer .skyhshoso-modal-skip:hover {
+    color: #787c82;
+}
+
+.skyhshoso-modal-footer .notice {
+    flex: 0 0 100%;
+    margin: 0 0 8px;
+    padding: 8px 12px;
+}
+
+body.skyhshoso-modal-open {
+    overflow: hidden;
+}
