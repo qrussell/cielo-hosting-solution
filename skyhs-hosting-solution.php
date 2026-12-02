@@ -14,6 +14,7 @@
  * WC tested up to: 5.0
  * Requires Plugins: woocommerce
  * WooCommerce: true
+ * Update URI: https://gitlab.cielocloud.dev/lab/cielo-hosting-solution
  *
  * @package Hosting_Solution
  */
@@ -24,6 +25,10 @@ defined( 'ABSPATH' ) || exit;
 define( 'SKYHSHOSO_VERSION', '1.0.8' );
 define( 'SKYHSHOSO_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SKYHSHOSO_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
+
+// Cielo patch set: extension hooks used by the Cielo Hosting Solution add-on.
+// Bump when the hook set changes. See CIELO-PATCHES.md.
+define( 'SKYHSHOSO_CIELO_HOOKS', 1 );
 
 /**
  * The main plugin class
