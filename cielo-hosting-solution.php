@@ -43,3 +43,16 @@ if ( file_exists( CIELOHS_DIR . 'plugin-update-checker/plugin-update-checker.php
 }
 
 add_action( 'plugins_loaded', array( 'Cielo_HS_Plugin', 'boot' ), 20 );
+
+/**
+ * On activation, add the Cielo hooks to the installed SkyHS when it is a
+ * version Cielo knows how to patch (see Cielo_HS_SkyHS_Patcher).
+ */
+function cielohs_activate() {
+	if ( ! defined( 'SKYHSHOSO_VERSION' ) ) {
+		return;
+	}
+	require_once CIELOHS_DIR . 'includes/class-cielohs-skyhs-patcher.php';
+	Cielo_HS_SkyHS_Patcher::on_activate();
+}
+register_activation_hook( __FILE__, 'cielohs_activate' );

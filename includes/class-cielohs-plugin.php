@@ -35,6 +35,8 @@ final class Cielo_HS_Plugin {
 		self::$has_hooks = defined( 'SKYHSHOSO_CIELO_HOOKS' ) && (int) SKYHSHOSO_CIELO_HOOKS >= CIELOHS_SKYHS_HOOKS;
 
 		$dir = CIELOHS_DIR . 'includes/';
+		require_once $dir . 'class-cielohs-skyhs-patcher.php';
+		Cielo_HS_SkyHS_Patcher::init();
 		require_once $dir . 'class-cielohs-access.php';
 		require_once $dir . 'class-cielohs-settings.php';
 		require_once $dir . 'class-cielohs-whm.php';
@@ -69,10 +71,11 @@ final class Cielo_HS_Plugin {
 			printf( '<div class="notice notice-error"><p>%s</p></div>', esc_html( $message ) );
 		}
 		if ( empty( self::$blockers ) && ! self::$has_hooks ) {
-			printf(
-				'<div class="notice notice-warning"><p>%s</p></div>',
-				esc_html__( 'Cielo Hosting Solution: this SkyHS copy does not have the current Cielo hooks, so some client dashboard panels or the All WordPress Sites tab will not appear. Install the latest patched SkyHS build from the skyhs-upstream branch.', 'cielo-hosting-solution' )
-			);
+			echo '<div class="notice notice-warning"><p>';
+			esc_html_e( 'Cielo Hosting Solution: this SkyHS copy does not have the current Cielo hooks, so the client dashboard panels and the All WordPress Sites tab will not appear.', 'cielo-hosting-solution' );
+			echo '</p>';
+			Cielo_HS_SkyHS_Patcher::render_box();
+			echo '<p></p></div>';
 		}
 	}
 

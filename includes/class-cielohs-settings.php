@@ -45,6 +45,7 @@ final class Cielo_HS_Settings {
 			'fleet_billing'    => 1,
 			'fleet_live'       => 1,
 			'fleet_wp_sites'   => 1,
+			'auto_patch'       => 1,
 		);
 	}
 
@@ -71,7 +72,7 @@ final class Cielo_HS_Settings {
 	);
 
 	/** On/off switches, in the order the settings form shows them. */
-	const SWITCHES = array( 'client_tab', 'hide_skyhs_tab', 'hosting_panel', 'client_install', 'free_subdomain', 'external_cpanel', 'account_access', 'allow_ssh', 'fleet_billing', 'fleet_live', 'fleet_wp_sites', 'paypal_strict' );
+	const SWITCHES = array( 'client_tab', 'hide_skyhs_tab', 'hosting_panel', 'client_install', 'free_subdomain', 'external_cpanel', 'account_access', 'allow_ssh', 'fleet_billing', 'fleet_live', 'fleet_wp_sites', 'paypal_strict', 'auto_patch' );
 
 	/** Whether SkyHS has its billed WP Sites module turned on. */
 	public static function skyhs_wp_sites_on() {
@@ -287,11 +288,19 @@ final class Cielo_HS_Settings {
 			<h3><?php esc_html_e( 'Checkout', 'cielo-hosting-solution' ); ?></h3>
 			<?php self::switch_row( 'paypal_strict', __( 'PayPal Standard checkout', 'cielo-hosting-solution' ), __( 'One hosting subscription per order: adding a hosting plan empties the cart, other products cannot join it, and the customer goes straight to checkout. Use this when your PayPal account has no Reference Transactions.', 'cielo-hosting-solution' ) ); ?>
 
+			<h3><?php esc_html_e( 'SkyHS hooks', 'cielo-hosting-solution' ); ?></h3>
+			<?php self::switch_row( 'auto_patch', __( 'Re-apply after SkyHS updates', 'cielo-hosting-solution' ), __( 'When SkyHS updates itself, put the Cielo hooks back into the new version automatically, if it can be patched.', 'cielo-hosting-solution' ) ); ?>
+
 			<div class="skyhshoso-wizard-actions">
 				<div></div>
 				<div><button type="submit" class="skyhshoso-wizard-btn skyhshoso-wizard-btn-primary"><?php esc_html_e( 'Save Settings', 'cielo-hosting-solution' ); ?></button></div>
 			</div>
 		</form>
+		<div class="skyhshoso-wizard-form-group" style="margin-top:24px;">
+			<label><?php esc_html_e( 'Patch the installed SkyHS', 'cielo-hosting-solution' ); ?></label>
+			<p class="description"><?php esc_html_e( 'Cielo needs a few small hooks in SkyHS. It can add them to the SkyHS installed here (the original files are backed up to uploads/cielohs-skyhs-backup), or you can install the patched SkyHS build from the Cielo releases instead.', 'cielo-hosting-solution' ); ?></p>
+			<?php Cielo_HS_SkyHS_Patcher::render_box(); ?>
+		</div>
 		<script>
 		jQuery( function ( $ ) {
 			var models = <?php echo wp_json_encode( self::MODELS ); ?>;
