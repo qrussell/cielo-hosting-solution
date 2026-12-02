@@ -1,0 +1,51 @@
+<?xml version="1.0"?>
+<!--
+  Checks that CI runs on every merge request, push of main and release tag
+  (composer lint). Every rule here passes today, so a new problem fails the build:
+  - PHP 7.4 compatibility (the plugin's minimum) for PHP and WordPress functions.
+  - The WordPress Coding Standards' security and API checks that matter most:
+    escaped output, safe redirects, prepared SQL placeholders, no debug,
+    deprecated or restricted functions.
+  The full WordPress-Extra style report runs as a separate, non-blocking job
+  (composer lint:wpcs) until the code is brought in line with it.
+-->
+<ruleset name="Cielo Hosting Solution">
+    <description>Blocking PHP checks for the Cielo Hosting Solution plugin.</description>
+
+    <file>.</file>
+    <exclude-pattern>/plugin-update-checker/*</exclude-pattern>
+    <exclude-pattern>/vendor/*</exclude-pattern>
+    <exclude-pattern>/tests/*</exclude-pattern>
+    <exclude-pattern>/dist/*</exclude-pattern>
+    <arg name="extensions" value="php"/>
+    <arg name="colors"/>
+    <arg value="sp"/>
+
+    <config name="testVersion" value="7.4-"/>
+    <config name="minimum_wp_version" value="6.5"/>
+
+    <rule ref="PHPCompatibilityWP"/>
+
+    <rule ref="Generic.PHP.Syntax"/>
+    <rule ref="Generic.PHP.BacktickOperator"/>
+    <rule ref="Squiz.PHP.Eval"/>
+    <rule ref="WordPress.Security.EscapeOutput"/>
+    <rule ref="WordPress.Security.SafeRedirect"/>
+    <rule ref="WordPress.Security.PluginMenuSlug"/>
+    <rule ref="WordPress.DB.PreparedSQLPlaceholders"/>
+    <rule ref="WordPress.DB.RestrictedFunctions"/>
+    <rule ref="WordPress.DB.RestrictedClasses"/>
+    <rule ref="WordPress.PHP.DevelopmentFunctions">
+        <!-- var_export() is used on purpose to write values safely into generated PHP scripts. -->
+        <exclude name="WordPress.PHP.DevelopmentFunctions.error_log_var_export"/>
+    </rule>
+    <rule ref="WordPress.PHP.RestrictedPHPFunctions"/>
+    <rule ref="WordPress.PHP.DontExtract"/>
+    <rule ref="WordPress.PHP.IniSet"/>
+    <rule ref="WordPress.WP.DeprecatedFunctions"/>
+    <rule ref="WordPress.WP.DeprecatedClasses"/>
+    <rule ref="WordPress.WP.DeprecatedParameters"/>
+    <rule ref="WordPress.WP.DiscouragedFunctions"/>
+    <rule ref="WordPress.WP.CronInterval"/>
+
+</ruleset>
