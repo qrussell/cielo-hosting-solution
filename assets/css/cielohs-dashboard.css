@@ -1,0 +1,25 @@
+/* Cielo panels inside the SkyHS client dashboard. */
+.cielohs-panel { margin: 16px 0; }
+.cielohs-card { background: #fff; border: 1px solid #dcdcde; border-radius: 6px; padding: 16px; margin: 0 0 16px; }
+.cielohs-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px; }
+.cielohs-card-head h3, .cielohs-card-head h4 { margin: 0; }
+.cielohs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.cielohs-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 8px 0; }
+.cielohs-field { display: flex; flex-direction: column; gap: 4px; min-width: 180px; flex: 1 1 180px; }
+.cielohs-field input, .cielohs-field select { width: 100%; box-sizing: border-box; }
+.cielohs-inline { display: inline-flex; align-items: center; gap: 6px; }
+.cielohs-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 1px solid #f0f0f1; }
+.cielohs-row:first-child { border-top: 0; }
+.cielohs-sites { margin: 0; padding: 0; list-style: none; }
+.cielohs-site a { word-break: break-all; }
+.cielohs-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.cielohs-muted { color: #646970; font-size: 0.92em; }
+.cielohs-result { margin: 8px 0 0; min-height: 1em; }
+.cielohs-result.is-error { color: #d63638; }
+.cielohs-result.is-ok { color: #008a20; }
+.cielohs-ext { margin-top: 8px; }
+@media (max-width: 600px) {
+	.cielohs-form { flex-direction: column; align-items: stretch; }
+	.cielohs-row { flex-direction: column; align-items: flex-start; }
+}
+.cielohs-all-sites .cielohs-card-head h3 { font-size: 1.05em; }

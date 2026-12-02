@@ -1,0 +1,34 @@
+=== Cielo Hosting Solution ===
+Contributors: qrussell
+Tags: hosting, whm, cpanel, wordpress, woocommerce
+Requires at least: 6.5
+Tested up to: 6.9
+Requires PHP: 7.4
+Requires Plugins: skyhs-hosting-solution
+Stable tag: 2.0.0
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+WordPress site management for SkyHS Hosting Solution on WHM/cPanel servers.
+
+== Description ==
+
+An add-on for SkyHS Hosting Solution. It adds to the SkyHS client dashboard and admin:
+
+* Free subdomain setup on a configured base domain.
+* Install WordPress with WP Toolkit or Installatron, log in to it with one click, and change its domain.
+* Reset the cPanel password and, if allowed, turn on SSH.
+* Link external cPanel accounts and manage their WordPress sites.
+* A "WordPress Fleet" admin page listing WordPress installs on every WHM server with their billing, with an optional tab for managing billed WordPress site records.
+* A strict PayPal cart mode where hosting plans are checked out on their own.
+
+* An "All WordPress Sites" client tab across every hosting account.
+
+Choose how clients get WordPress sites under SkyHS > Settings > Cielo: included with hosting, billed per site (SkyHS site plans), or both. Every client panel and admin tab can be turned on or off.
+
+Requires SkyHS Hosting Solution 1.0.8 or later with the Cielo hooks (hooks version 2). On activation Cielo adds them to an installed stock SkyHS 1.0.8 itself (with a backup and an Undo button), or you can install the patched SkyHS build from the Cielo releases.
+
+== Changelog ==
+
+= 2.0.0 =
+* Rebuilt as an add-on for SkyHS Hosting Solution. See CHANGELOG.md.
