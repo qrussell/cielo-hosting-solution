@@ -704,6 +704,8 @@ class SkyHSHOSO_Dashboard_Shortcode {
         
         if ($hosting_id) {
             self::render_hosting_detail($hosting_id);
+            /** Cielo patch: lets add-ons render extra panels below the hosting detail. */
+            do_action( 'skyhshoso_hosting_detail_after', $hosting_id );
             return;
         }
         
@@ -717,6 +719,10 @@ class SkyHSHOSO_Dashboard_Shortcode {
                 <span class="truncate"><?php esc_html_e('New Hosting', 'skyhs-hosting-solution'); ?></span>
             </a>
         </div>
+        <?php
+        /** Cielo patch: lets add-ons add actions or panels above the hosting list. */
+        do_action( 'skyhshoso_hosting_tab_before_list', $current_user_id );
+        ?>
         
         <div class="skyhshoso-search-container">
             <div class="skyhshoso-search-form">
