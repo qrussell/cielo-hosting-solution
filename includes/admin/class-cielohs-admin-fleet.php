@@ -21,6 +21,9 @@ final class Cielo_HS_Admin_Fleet {
 	}
 
 	public static function menu() {
+		if ( ! self::tabs() ) {
+			return;
+		}
 		add_submenu_page(
 			'skyhshoso-dashboard',
 			__( 'WordPress Fleet', 'cielo-hosting-solution' ),
@@ -38,24 +41,45 @@ final class Cielo_HS_Admin_Fleet {
 	public static function wp_sites_tab_enabled() {
 		return Cielo_HS_Settings::get( 'fleet_wp_sites' )
 			&& class_exists( 'SkyHSHOSO_WP_Site_Manager' )
-			&& ( ! method_exists( 'SkyHSHOSO_Settings', 'is_wp_sites_module_enabled' ) || SkyHSHOSO_Settings::is_wp_sites_module_enabled() );
+			&& Cielo_HS_Settings::skyhs_wp_sites_on();
+	}
+
+	/** Tabs turned on in Cielo settings, as slug => label. */
+	private static function tabs() {
+		$tabs = array();
+		if ( Cielo_HS_Settings::get( 'fleet_billing' ) ) {
+			$tabs['billing'] = __( 'Database & Billing', 'cielo-hosting-solution' );
+		}
+		if ( Cielo_HS_Settings::get( 'fleet_live' ) ) {
+			$tabs['fleet'] = __( 'Live Fleet', 'cielo-hosting-solution' );
+		}
+		if ( self::wp_sites_tab_enabled() ) {
+			$tabs['wp-sites'] = __( 'Billed WP Sites', 'cielo-hosting-solution' );
+		}
+		return $tabs;
 	}
 
 	private static function current_tab() {
+		$tabs = self::tabs();
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only tab switch.
 		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
-		if ( 'wp-sites' === $tab && self::wp_sites_tab_enabled() ) {
-			return 'wp-sites';
+		if ( isset( $tabs[ $tab ] ) ) {
+			return $tab;
 		}
-		return 'fleet' === $tab ? 'fleet' : 'billing';
+		$keys = array_keys( $tabs );
+		return $keys ? $keys[0] : '';
 	}
 
 	public static function enqueue( $hook ) {
 		if ( false === strpos( (string) $hook, self::PAGE ) ) {
 			return;
 		}
-		if ( 'wp-sites' === self::current_tab() ) {
+		$tab = self::current_tab();
+		if ( 'wp-sites' === $tab ) {
 			self::enqueue_wp_sites();
+			return;
+		}
+		if ( '' === $tab ) {
 			return;
 		}
 		wp_enqueue_script( 'cielohs-admin-fleet', CIELOHS_URL . 'assets/js/cielohs-admin-fleet.js', array( 'jquery' ), CIELOHS_VERSION, true );
@@ -188,11 +212,9 @@ final class Cielo_HS_Admin_Fleet {
 			<h1><?php esc_html_e( 'WordPress Fleet', 'cielo-hosting-solution' ); ?></h1>
 			<p><?php esc_html_e( 'WordPress installs found on your WHM servers. Data comes live from WP Toolkit on each server.', 'cielo-hosting-solution' ); ?></p>
 			<h2 class="nav-tab-wrapper">
-				<a href="<?php echo esc_url( add_query_arg( 'tab', 'billing', $url ) ); ?>" class="nav-tab <?php echo 'billing' === $tab ? 'nav-tab-active' : ''; ?>"><?php esc_html_e( 'Database & Billing', 'cielo-hosting-solution' ); ?></a>
-				<a href="<?php echo esc_url( add_query_arg( 'tab', 'fleet', $url ) ); ?>" class="nav-tab <?php echo 'fleet' === $tab ? 'nav-tab-active' : ''; ?>"><?php esc_html_e( 'Live Fleet', 'cielo-hosting-solution' ); ?></a>
-				<?php if ( self::wp_sites_tab_enabled() ) : ?>
-					<a href="<?php echo esc_url( add_query_arg( 'tab', 'wp-sites', $url ) ); ?>" class="nav-tab <?php echo 'wp-sites' === $tab ? 'nav-tab-active' : ''; ?>"><?php esc_html_e( 'Billed WP Sites', 'cielo-hosting-solution' ); ?></a>
-				<?php endif; ?>
+				<?php foreach ( self::tabs() as $slug => $label ) : ?>
+					<a href="<?php echo esc_url( add_query_arg( 'tab', $slug, $url ) ); ?>" class="nav-tab <?php echo $slug === $tab ? 'nav-tab-active' : ''; ?>"><?php echo esc_html( $label ); ?></a>
+				<?php endforeach; ?>
 			</h2>
 			<?php if ( 'wp-sites' === $tab ) : ?>
 				<?php SkyHSHOSO_WP_Site_Manager::instance()->render_page(); ?>

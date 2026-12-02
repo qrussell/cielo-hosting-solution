@@ -37,6 +37,9 @@ final class Cielo_HS_Provisioning {
 	 */
 	public static function ajax_free_subdomain() {
 		$hosting_id = Cielo_HS_Access::verify_client_request();
+		if ( ! Cielo_HS_Settings::get( 'free_subdomain' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Free subdomains are turned off.', 'cielo-hosting-solution' ) ), 403 );
+		}
 
 		if ( '' !== (string) get_post_meta( $hosting_id, 'skyhshoso_hosting_username', true ) ) {
 			wp_send_json_error( array( 'message' => __( 'This hosting account is already set up.', 'cielo-hosting-solution' ) ) );

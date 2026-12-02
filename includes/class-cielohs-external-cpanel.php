@@ -20,6 +20,9 @@ final class Cielo_HS_External_CPanel {
 
 	public static function init() {
 		add_action( 'init', array( __CLASS__, 'register_post_type' ) );
+		if ( ! Cielo_HS_Settings::get( 'external_cpanel' ) ) {
+			return; // Records stay; panels and actions are off.
+		}
 		add_action( 'skyhshoso_hosting_tab_before_list', array( __CLASS__, 'render_panel' ) );
 
 		foreach ( array( 'add', 'update', 'remove', 'sites', 'login' ) as $action ) {

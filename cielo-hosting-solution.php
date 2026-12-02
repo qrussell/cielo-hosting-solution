@@ -26,7 +26,7 @@ define( 'CIELOHS_URL', plugin_dir_url( __FILE__ ) );
 define( 'CIELOHS_MIN_SKYHS', '1.0.8' );
 
 /** Hook set (SKYHSHOSO_CIELO_HOOKS on the patched SkyHS) this add-on expects. */
-define( 'CIELOHS_SKYHS_HOOKS', 1 );
+define( 'CIELOHS_SKYHS_HOOKS', 2 );
 
 require_once CIELOHS_DIR . 'includes/class-cielohs-plugin.php';
 

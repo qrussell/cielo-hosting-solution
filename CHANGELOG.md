@@ -10,6 +10,8 @@ Cielo Hosting Solution is now an add-on for SkyHS Hosting Solution instead of a 
 - PayPal strict cart: hosting plans are checked out on their own.
 - New account defaults: contact email set to the owner, optional username prefix.
 - Settings live on a "Cielo" tab in SkyHS settings.
+- WordPress sites model setting: "Included with hosting" (clients add sites to their hosting accounts, no per-site billing), "Billed per site" (SkyHS site plans only), "Both", or "Custom". Each client dashboard panel and each Fleet tab can also be switched on or off on its own, and an optional limit caps sites per hosting account.
+- Client "All WordPress Sites" tab listing every site across the client's hosting accounts, external cPanel accounts and billed site plans (needs SkyHS hooks version 2).
 
 Security:
 - Every AJAX action checks a nonce and that the user owns (or was invited to) the record.
