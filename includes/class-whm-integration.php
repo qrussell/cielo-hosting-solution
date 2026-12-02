@@ -100,6 +100,13 @@ class SkyHSHOSO_WHM_API {
         'contactemail' => $user_email
     );
 
+    /** Cielo patch: lets add-ons adjust createacct arguments (username, contact email, ...). */
+    $params = apply_filters( 'skyhshoso_new_account_args', $params, $hosting_id );
+    $username = $params['username'];
+    if ( $params['password'] !== $password ) {
+        update_post_meta($hosting_id, '_skyhshoso_hosting_temp_password', $params['password']);
+    }
+
     $result = $this->call('createacct', $params);
 
     if (isset($result['metadata']['reason']) && $result['metadata']['reason'] == 'OK') {
