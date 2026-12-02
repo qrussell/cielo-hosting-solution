@@ -1,0 +1,698 @@
+<?php
+/**
+ * Client dashboard: WordPress sites on a hosting account (list, one-click
+ * admin login, install, change domain) and account access (cPanel
+ * password, SSH). Rendered below SkyHS's hosting detail screen.
+ *
+ * @package Cielo_Hosting_Solution
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+final class Cielo_HS_Client_Sites {
+
+	const POST_TYPE = 'cielohs_site';
+
+	public static function init() {
+		add_action( 'init', array( __CLASS__, 'register_post_type' ) );
+		add_action( 'skyhshoso_hosting_detail_after', array( __CLASS__, 'render_panel' ) );
+
+		foreach ( array( 'list_sites', 'wp_login', 'install_wp', 'change_domain', 'reset_password', 'ssh' ) as $action ) {
+			add_action( 'wp_ajax_cielohs_' . $action, array( __CLASS__, 'ajax_' . $action ) );
+		}
+	}
+
+	/**
+	 * Sites installed from the dashboard, so admins can see who made what.
+	 */
+	public static function register_post_type() {
+		register_post_type(
+			self::POST_TYPE,
+			array(
+				'label'           => __( 'Cielo WordPress sites', 'cielo-hosting-solution' ),
+				'public'          => false,
+				'show_ui'         => false,
+				'rewrite'         => false,
+				'query_var'       => false,
+				'supports'        => array( 'title', 'author' ),
+				'capability_type' => 'post',
+				'map_meta_cap'    => true,
+			)
+		);
+	}
+
+	/* ------------------------------------------------------------------ */
+	/* Rendering                                                          */
+	/* ------------------------------------------------------------------ */
+
+	public static function render_panel( $hosting_id ) {
+		$hosting_id = (int) $hosting_id;
+		if ( ! Cielo_HS_Access::can_manage( $hosting_id ) || 'skyhshoso_hosting' !== get_post_type( $hosting_id ) ) {
+			return;
+		}
+		if ( ! Cielo_HS_Provisioning::subscription_allows_setup( $hosting_id ) ) {
+			return; // SkyHS already shows the suspended message.
+		}
+
+		$username = (string) get_post_meta( $hosting_id, 'skyhshoso_hosting_username', true );
+		if ( '' === $username ) {
+			self::render_free_subdomain( $hosting_id );
+			return;
+		}
+
+		$primary  = (string) get_post_meta( $hosting_id, 'skyhshoso_hosting_domain', true );
+		$bases    = Cielo_HS_Settings::base_domains();
+		if ( $primary && ! in_array( $primary, $bases, true ) ) {
+			array_unshift( $bases, $primary );
+		}
+		$engines  = Cielo_HS_Settings::engines();
+		$default  = (string) Cielo_HS_Settings::get( 'default_engine' );
+		$labels   = Cielo_HS_Settings::engine_labels();
+		$sets     = Cielo_HS_Settings::allowed_wpt_sets();
+		$is_owner = (int) get_post_field( 'post_author', $hosting_id ) === get_current_user_id() || current_user_can( 'manage_options' );
+		?>
+		<div class="cielohs-panel" data-hosting-id="<?php echo esc_attr( $hosting_id ); ?>">
+			<div class="cielohs-card">
+				<div class="cielohs-card-head">
+					<h3><?php esc_html_e( 'WordPress sites', 'cielo-hosting-solution' ); ?></h3>
+					<div class="cielohs-actions">
+						<button type="button" class="skyhshoso-button skyhshoso-button-secondary cielohs-refresh-sites"><?php esc_html_e( 'Refresh', 'cielo-hosting-solution' ); ?></button>
+						<button type="button" class="skyhshoso-button skyhshoso-button-primary cielohs-toggle" data-target="#cielohs-install-<?php echo esc_attr( $hosting_id ); ?>"><?php esc_html_e( 'Install WordPress', 'cielo-hosting-solution' ); ?></button>
+					</div>
+				</div>
+
+				<div class="cielohs-sites" aria-live="polite"><p class="cielohs-muted"><?php esc_html_e( 'Looking for WordPress sites…', 'cielo-hosting-solution' ); ?></p></div>
+
+				<form class="cielohs-install cielohs-form" id="cielohs-install-<?php echo esc_attr( $hosting_id ); ?>" hidden>
+					<h4><?php esc_html_e( 'Install WordPress', 'cielo-hosting-solution' ); ?></h4>
+					<fieldset class="cielohs-field">
+						<legend><?php esc_html_e( 'Address', 'cielo-hosting-solution' ); ?></legend>
+						<label class="cielohs-inline"><input type="radio" name="address_mode" value="sub" checked> <?php esc_html_e( 'A name on one of our domains', 'cielo-hosting-solution' ); ?></label>
+						<label class="cielohs-inline"><input type="radio" name="address_mode" value="own"> <?php esc_html_e( 'My own domain', 'cielo-hosting-solution' ); ?></label>
+						<div class="cielohs-row cielohs-mode-sub">
+							<input type="text" name="label" placeholder="<?php esc_attr_e( 'mysite', 'cielo-hosting-solution' ); ?>" pattern="[a-z0-9-]{1,32}" autocomplete="off">
+							<span>.</span>
+							<select name="base">
+								<?php foreach ( $bases as $base ) : ?>
+									<option value="<?php echo esc_attr( $base ); ?>"><?php echo esc_html( $base ); ?></option>
+								<?php endforeach; ?>
+							</select>
+						</div>
+						<div class="cielohs-row cielohs-mode-own" hidden>
+							<input type="text" name="own_domain" placeholder="example.com" autocomplete="off">
+							<p class="cielohs-muted"><?php esc_html_e( 'Point the domain at this server (A record or nameservers) so the site works and gets an SSL certificate.', 'cielo-hosting-solution' ); ?></p>
+						</div>
+						<?php if ( $primary ) : ?>
+							<label class="cielohs-inline"><input type="radio" name="address_mode" value="primary"> <?php echo esc_html( sprintf( /* translators: %s: main domain. */ __( 'The main domain (%s)', 'cielo-hosting-solution' ), $primary ) ); ?></label>
+						<?php endif; ?>
+					</fieldset>
+
+					<div class="cielohs-grid">
+						<label class="cielohs-field"><?php esc_html_e( 'Admin username', 'cielo-hosting-solution' ); ?>
+							<input type="text" name="admin_user" value="" placeholder="<?php esc_attr_e( 'Leave empty to generate', 'cielo-hosting-solution' ); ?>" autocomplete="off">
+						</label>
+						<label class="cielohs-field"><?php esc_html_e( 'Admin email', 'cielo-hosting-solution' ); ?>
+							<input type="email" name="admin_email" value="<?php echo esc_attr( wp_get_current_user()->user_email ); ?>">
+						</label>
+						<label class="cielohs-field"><?php esc_html_e( 'Admin password', 'cielo-hosting-solution' ); ?>
+							<input type="password" name="admin_pass" placeholder="<?php esc_attr_e( 'Leave empty to generate', 'cielo-hosting-solution' ); ?>" autocomplete="new-password">
+						</label>
+						<label class="cielohs-field"><?php esc_html_e( 'Site title', 'cielo-hosting-solution' ); ?>
+							<input type="text" name="title" value="<?php esc_attr_e( 'My WordPress Site', 'cielo-hosting-solution' ); ?>">
+						</label>
+					</div>
+
+					<div class="cielohs-grid">
+						<label class="cielohs-field" <?php echo count( $engines ) < 2 ? 'hidden' : ''; ?>><?php esc_html_e( 'Installer', 'cielo-hosting-solution' ); ?>
+							<select name="engine">
+								<?php foreach ( $engines as $engine ) : ?>
+									<option value="<?php echo esc_attr( $engine ); ?>" <?php selected( $default, $engine ); ?>><?php echo esc_html( $labels[ $engine ] ); ?></option>
+								<?php endforeach; ?>
+							</select>
+						</label>
+						<?php if ( $sets ) : ?>
+							<label class="cielohs-field"><?php esc_html_e( 'Starter plugins', 'cielo-hosting-solution' ); ?>
+								<select name="set_id">
+									<option value="0"><?php esc_html_e( 'None (clean install)', 'cielo-hosting-solution' ); ?></option>
+									<?php foreach ( $sets as $set_id => $set_name ) : ?>
+										<option value="<?php echo esc_attr( $set_id ); ?>"><?php echo esc_html( $set_name ); ?></option>
+									<?php endforeach; ?>
+								</select>
+							</label>
+						<?php endif; ?>
+					</div>
+
+					<div class="cielohs-actions">
+						<button type="submit" class="skyhshoso-button skyhshoso-button-primary"><?php esc_html_e( 'Install', 'cielo-hosting-solution' ); ?></button>
+						<button type="button" class="skyhshoso-button skyhshoso-button-secondary cielohs-toggle" data-target="#cielohs-install-<?php echo esc_attr( $hosting_id ); ?>"><?php esc_html_e( 'Cancel', 'cielo-hosting-solution' ); ?></button>
+					</div>
+					<div class="cielohs-result" aria-live="polite"></div>
+				</form>
+			</div>
+
+			<?php if ( $is_owner ) : ?>
+				<div class="cielohs-card">
+					<div class="cielohs-card-head"><h3><?php esc_html_e( 'Account access', 'cielo-hosting-solution' ); ?></h3></div>
+					<form class="cielohs-form cielohs-password-form">
+						<label class="cielohs-field"><?php esc_html_e( 'New cPanel password', 'cielo-hosting-solution' ); ?>
+							<input type="password" name="password" minlength="10" autocomplete="new-password" required>
+						</label>
+						<div class="cielohs-actions"><button type="submit" class="skyhshoso-button skyhshoso-button-secondary"><?php esc_html_e( 'Change password', 'cielo-hosting-solution' ); ?></button></div>
+						<div class="cielohs-result" aria-live="polite"></div>
+					</form>
+					<?php if ( Cielo_HS_Settings::get( 'allow_ssh' ) ) : ?>
+						<form class="cielohs-form cielohs-ssh-form">
+							<p class="cielohs-muted"><?php esc_html_e( 'SSH lets you connect to the account from a terminal.', 'cielo-hosting-solution' ); ?></p>
+							<div class="cielohs-actions">
+								<button type="button" class="skyhshoso-button skyhshoso-button-secondary cielohs-ssh" data-enable="1"><?php esc_html_e( 'Turn SSH on', 'cielo-hosting-solution' ); ?></button>
+								<button type="button" class="skyhshoso-button skyhshoso-button-secondary cielohs-ssh" data-enable="0"><?php esc_html_e( 'Turn SSH off', 'cielo-hosting-solution' ); ?></button>
+							</div>
+							<div class="cielohs-result" aria-live="polite"></div>
+						</form>
+					<?php endif; ?>
+				</div>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+
+	private static function render_free_subdomain( $hosting_id ) {
+		$bases = Cielo_HS_Settings::base_domains();
+		if ( empty( $bases ) || ! (int) get_post_meta( $hosting_id, 'skyhshoso_server_id', true ) ) {
+			return;
+		}
+		?>
+		<div class="cielohs-panel" data-hosting-id="<?php echo esc_attr( $hosting_id ); ?>">
+			<div class="cielohs-card">
+				<div class="cielohs-card-head"><h3><?php esc_html_e( 'No domain yet?', 'cielo-hosting-solution' ); ?></h3></div>
+				<p class="cielohs-muted"><?php esc_html_e( 'Start on a free address now. You can add your own domain to a site later.', 'cielo-hosting-solution' ); ?></p>
+				<form class="cielohs-form cielohs-free-subdomain">
+					<div class="cielohs-row">
+						<input type="text" name="label" placeholder="<?php esc_attr_e( 'mysite', 'cielo-hosting-solution' ); ?>" pattern="[a-z0-9-]{3,32}" autocomplete="off">
+						<span>.</span>
+						<select name="base">
+							<?php foreach ( $bases as $base ) : ?>
+								<option value="<?php echo esc_attr( $base ); ?>"><?php echo esc_html( $base ); ?></option>
+							<?php endforeach; ?>
+						</select>
+					</div>
+					<div class="cielohs-actions"><button type="submit" class="skyhshoso-button skyhshoso-button-primary"><?php esc_html_e( 'Use this address', 'cielo-hosting-solution' ); ?></button></div>
+					<div class="cielohs-result" aria-live="polite"></div>
+				</form>
+			</div>
+		</div>
+		<?php
+	}
+
+	/* ------------------------------------------------------------------ */
+	/* AJAX                                                               */
+	/* ------------------------------------------------------------------ */
+
+	/** @return array The for_hosting() bundle; sends a JSON error when unavailable. */
+	private static function account_or_fail( $hosting_id ) {
+		if ( ! Cielo_HS_Provisioning::subscription_allows_setup( $hosting_id ) ) {
+			wp_send_json_error( array( 'message' => __( 'This plan is not active.', 'cielo-hosting-solution' ) ) );
+		}
+		$account = Cielo_HS_WHM::for_hosting( $hosting_id );
+		if ( is_wp_error( $account ) ) {
+			wp_send_json_error( array( 'message' => $account->get_error_message() ) );
+		}
+		return $account;
+	}
+
+	public static function ajax_list_sites() {
+		$hosting_id = Cielo_HS_Access::verify_client_request();
+		$account    = self::account_or_fail( $hosting_id );
+
+		$sites = array();
+		$wpt   = Cielo_HS_WHM::wpt_installations( $account['server_id'], $account['username'] );
+		if ( ! is_wp_error( $wpt ) ) {
+			foreach ( $wpt as $inst ) {
+				$sites[ $inst['url'] ] = array( 'url' => $inst['url'] );
+			}
+		}
+		// WP Toolkit misses sites installed by hand or by other installers.
+		$found = $account['session']->find_wordpress();
+		if ( ! is_wp_error( $found ) ) {
+			foreach ( $found as $site ) {
+				$sites[ untrailingslashit( $site['url'] ) ] = array( 'url' => untrailingslashit( $site['url'] ) );
+			}
+		} elseif ( is_wp_error( $wpt ) ) {
+			wp_send_json_error( array( 'message' => $found->get_error_message() ) );
+		}
+		ksort( $sites );
+		wp_send_json_success( array( 'sites' => array_values( $sites ) ) );
+	}
+
+	public static function ajax_wp_login() {
+		$hosting_id = Cielo_HS_Access::verify_client_request();
+		$account    = self::account_or_fail( $hosting_id );
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in verify_client_request().
+		$site_url = isset( $_POST['site_url'] ) ? esc_url_raw( wp_unslash( $_POST['site_url'] ) ) : '';
+		$url      = $account['session']->wp_login_url( $site_url );
+		if ( is_wp_error( $url ) ) {
+			wp_send_json_error( array( 'message' => $url->get_error_message() ) );
+		}
+		wp_send_json_success( array( 'url' => $url ) );
+	}
+
+	public static function ajax_install_wp() {
+		$hosting_id = Cielo_HS_Access::verify_client_request();
+		$account    = self::account_or_fail( $hosting_id );
+		$session    = $account['session'];
+		$primary    = Cielo_HS_Access::clean_domain( $account['domain'] );
+
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- verified in verify_client_request().
+		$mode   = isset( $_POST['address_mode'] ) ? sanitize_key( wp_unslash( $_POST['address_mode'] ) ) : 'sub';
+		$engine = isset( $_POST['engine'] ) ? sanitize_key( wp_unslash( $_POST['engine'] ) ) : (string) Cielo_HS_Settings::get( 'default_engine' );
+		$set_id = isset( $_POST['set_id'] ) ? absint( wp_unslash( $_POST['set_id'] ) ) : 0;
+		$title  = isset( $_POST['title'] ) ? sanitize_text_field( wp_unslash( $_POST['title'] ) ) : '';
+		$a_user = isset( $_POST['admin_user'] ) ? sanitize_user( wp_unslash( $_POST['admin_user'] ), true ) : '';
+		$a_mail = isset( $_POST['admin_email'] ) ? sanitize_email( wp_unslash( $_POST['admin_email'] ) ) : '';
+		$a_pass = isset( $_POST['admin_pass'] ) ? (string) wp_unslash( $_POST['admin_pass'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- passwords are used verbatim.
+		$label  = isset( $_POST['label'] ) ? strtolower( trim( sanitize_text_field( wp_unslash( $_POST['label'] ) ) ) ) : '';
+		$base   = isset( $_POST['base'] ) ? Cielo_HS_Access::clean_domain( wp_unslash( $_POST['base'] ) ) : false;
+		$own    = isset( $_POST['own_domain'] ) ? Cielo_HS_Access::clean_domain( wp_unslash( $_POST['own_domain'] ) ) : false;
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		if ( ! in_array( $engine, Cielo_HS_Settings::engines(), true ) ) {
+			wp_send_json_error( array( 'message' => __( 'That installer is not available.', 'cielo-hosting-solution' ) ) );
+		}
+		if ( $set_id && ! array_key_exists( $set_id, Cielo_HS_Settings::allowed_wpt_sets() ) ) {
+			$set_id = 0;
+		}
+
+		// 1. Work out the address.
+		if ( 'primary' === $mode ) {
+			if ( ! $primary ) {
+				wp_send_json_error( array( 'message' => __( 'This account has no main domain.', 'cielo-hosting-solution' ) ) );
+			}
+			$domain = $primary;
+		} elseif ( 'own' === $mode ) {
+			if ( ! $own ) {
+				wp_send_json_error( array( 'message' => __( 'Enter a valid domain, like example.com.', 'cielo-hosting-solution' ) ) );
+			}
+			$domain = $own;
+		} else {
+			$allowed_bases = Cielo_HS_Settings::base_domains();
+			if ( $primary ) {
+				$allowed_bases[] = $primary;
+			}
+			if ( ! $base || ! in_array( $base, $allowed_bases, true ) ) {
+				wp_send_json_error( array( 'message' => __( 'Pick one of the offered domains.', 'cielo-hosting-solution' ) ) );
+			}
+			if ( '' === $label ) {
+				$label = 'wp' . strtolower( wp_generate_password( 5, false, false ) );
+			}
+			if ( ! preg_match( '/^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/', $label ) ) {
+				wp_send_json_error( array( 'message' => __( 'Use letters, numbers and hyphens for the name.', 'cielo-hosting-solution' ) ) );
+			}
+			$domain = $label . '.' . $base;
+		}
+
+		// 2. Make sure the domain exists on the account and find its folder.
+		$path = self::ensure_domain( $account, $domain, $primary );
+		if ( is_wp_error( $path ) ) {
+			wp_send_json_error( array( 'message' => $path->get_error_message() ) );
+		}
+		if ( 'none' !== $engine && $session->file_exists( $path . '/wp-config.php' ) ) {
+			wp_send_json_error( array( 'message' => __( 'WordPress is already installed at that address.', 'cielo-hosting-solution' ) ) );
+		}
+
+		// 3. Install.
+		$generated_pass = '' === $a_pass;
+		if ( $generated_pass ) {
+			$a_pass = wp_generate_password( 20, true, false );
+		} elseif ( strlen( $a_pass ) < 10 ) {
+			wp_send_json_error( array( 'message' => __( 'Use at least 10 characters for the admin password.', 'cielo-hosting-solution' ) ) );
+		}
+		if ( '' === $a_user || ! validate_username( $a_user ) ) {
+			$a_user = 'admin_' . strtolower( wp_generate_password( 5, false, false ) );
+		}
+		if ( ! is_email( $a_mail ) ) {
+			$a_mail = wp_get_current_user()->user_email;
+		}
+		if ( '' === $title ) {
+			$title = $domain;
+		}
+
+		if ( 'wptoolkit' === $engine ) {
+			$payload = array(
+				'domain'           => $domain,
+				'installationPath' => '',
+				'title'            => $title,
+				'language'         => 'en_US',
+				'protocol'         => 'https',
+				'admin'            => array(
+					'login'    => $a_user,
+					'password' => $a_pass,
+					'email'    => $a_mail,
+				),
+			);
+			if ( $set_id ) {
+				$payload['set'] = $set_id;
+			}
+			$res = Cielo_HS_WHM::wpt_request( $account['server_id'], 'POST', 'installations', $payload );
+			if ( is_wp_error( $res ) ) {
+				self::log( 'WP Toolkit install failed for ' . $domain . ': ' . $res->get_error_message() );
+				wp_send_json_error( array( 'message' => $res->get_error_message() ) );
+			}
+		} elseif ( 'installatron' === $engine ) {
+			$res = self::installatron_install( $account, $domain, $title, $a_user, $a_pass, $a_mail );
+			if ( is_wp_error( $res ) ) {
+				self::log( 'Installatron install failed for ' . $domain . ': ' . $res->get_error_message() );
+				wp_send_json_error( array( 'message' => $res->get_error_message() ) );
+			}
+		}
+
+		// 4. Remember it and ask cPanel for a certificate.
+		$session->uapi( 'SSL', 'start_autossl_check' );
+		self::record_site( $hosting_id, 'https://' . $domain, $path );
+		if ( class_exists( 'SkyHSHOSO_WHM_API' ) && method_exists( 'SkyHSHOSO_WHM_API', 'clear_stats_cache' ) ) {
+			SkyHSHOSO_WHM_API::clear_stats_cache( $hosting_id );
+		}
+
+		if ( 'none' === $engine ) {
+			/* translators: 1: domain, 2: folder. */
+			$message = sprintf( __( '%1$s is ready in the folder %2$s. Install WordPress there from cPanel.', 'cielo-hosting-solution' ), $domain, $path );
+		} else {
+			/* translators: %s: domain. */
+			$message = sprintf( __( 'WordPress is installing on %s. It can take a minute before the site answers; then use "WP Admin" to log in.', 'cielo-hosting-solution' ), $domain );
+		}
+		$credentials = array( 'user' => $a_user );
+		if ( $generated_pass && 'none' !== $engine ) {
+			// Shown once, so the client can save it. Never stored.
+			$credentials['password'] = $a_pass;
+		}
+		wp_send_json_success(
+			array(
+				'message'     => $message,
+				'credentials' => 'none' === $engine ? null : $credentials,
+				'url'         => 'https://' . $domain,
+			)
+		);
+	}
+
+	/**
+	 * Add the domain to the cPanel account if it is not there yet.
+	 *
+	 * @return string|WP_Error Its document root relative to home.
+	 */
+	private static function ensure_domain( array $account, $domain, $primary ) {
+		$session = $account['session'];
+		$domains = $session->domains();
+		if ( is_wp_error( $domains ) ) {
+			return $domains;
+		}
+		foreach ( $domains as $d ) {
+			if ( $d['domain'] === $domain ) {
+				return $d['docroot'];
+			}
+		}
+
+		$dir = 'sites/' . $domain;
+		if ( $primary && substr( $domain, -strlen( '.' . $primary ) ) === '.' . $primary ) {
+			// A subdomain of the account's own domain.
+			$res = $session->api2(
+				'SubDomain',
+				'addsubdomain',
+				array(
+					'domain'     => substr( $domain, 0, -strlen( '.' . $primary ) ),
+					'rootdomain' => $primary,
+					'dir'        => $dir,
+				)
+			);
+		} else {
+			$alias = substr( preg_replace( '/[^a-z0-9]/', '', $domain ), 0, 10 ) . wp_rand( 100, 999 );
+			$res   = $session->api2(
+				'AddonDomain',
+				'addaddondomain',
+				array(
+					'newdomain' => $domain,
+					'subdomain' => $alias,
+					'dir'       => $dir,
+				)
+			);
+		}
+		if ( is_wp_error( $res ) ) {
+			return $res;
+		}
+		$row = isset( $res['data'][0] ) ? $res['data'][0] : array();
+		if ( isset( $res['error'] ) || ( isset( $row['result'] ) && ! (int) $row['result'] ) ) {
+			$reason = isset( $row['reason'] ) ? $row['reason'] : ( isset( $res['error'] ) ? $res['error'] : '' );
+			/* translators: %s: error from cPanel. */
+			return new WP_Error( 'cielohs_add_domain', sprintf( __( 'cPanel could not add the domain: %s', 'cielo-hosting-solution' ), wp_strip_all_tags( (string) $reason ) ) );
+		}
+		$session->forget_domains();
+		return $dir;
+	}
+
+	private static function installatron_install( array $account, $domain, $title, $user, $pass, $email ) {
+		$creds = Cielo_HS_WHM::server_credentials( $account['server_id'] );
+		if ( is_wp_error( $creds ) ) {
+			return $creds;
+		}
+		$response = wp_remote_post(
+			'https://' . $creds['host'] . ':2087/cgi/installatron/api.cgi?api=json',
+			array(
+				'timeout'   => 120,
+				'sslverify' => Cielo_HS_WHM::ssl_verify(),
+				'headers'   => array( 'Authorization' => 'whm ' . $creds['user'] . ':' . $creds['token'] ),
+				'body'      => array(
+					'cmd'         => 'install',
+					'user'        => $account['username'],
+					'application' => 'wordpress',
+					'url'         => 'https://' . $domain . '/',
+					'login'       => $user,
+					'passwd'      => $pass,
+					'email'       => $email,
+					'sitetitle'   => $title,
+					'background'  => 1,
+				),
+			)
+		);
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+		$data = json_decode( wp_remote_retrieve_body( $response ), true );
+		if ( empty( $data['result'] ) ) {
+			return new WP_Error( 'cielohs_installatron', ! empty( $data['message'] ) ? sanitize_text_field( $data['message'] ) : __( 'Installatron did not accept the install.', 'cielo-hosting-solution' ) );
+		}
+		return true;
+	}
+
+	public static function ajax_change_domain() {
+		$hosting_id = Cielo_HS_Access::verify_client_request();
+		$account    = self::account_or_fail( $hosting_id );
+		$session    = $account['session'];
+		$primary    = Cielo_HS_Access::clean_domain( $account['domain'] );
+
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- verified in verify_client_request().
+		$site_url   = isset( $_POST['site_url'] ) ? esc_url_raw( wp_unslash( $_POST['site_url'] ) ) : '';
+		$new_domain = isset( $_POST['new_domain'] ) ? Cielo_HS_Access::clean_domain( wp_unslash( $_POST['new_domain'] ) ) : false;
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		if ( ! $new_domain ) {
+			wp_send_json_error( array( 'message' => __( 'Enter a valid domain, like example.com.', 'cielo-hosting-solution' ) ) );
+		}
+		$site = $session->resolve_site( $site_url );
+		if ( is_wp_error( $site ) ) {
+			wp_send_json_error( array( 'message' => $site->get_error_message() ) );
+		}
+		if ( '' !== $site['sub'] ) {
+			wp_send_json_error( array( 'message' => __( 'Only sites at the top of a domain can move to a new domain.', 'cielo-hosting-solution' ) ) );
+		}
+		if ( $site['host'] === $new_domain ) {
+			wp_send_json_error( array( 'message' => __( 'The site already uses that domain.', 'cielo-hosting-solution' ) ) );
+		}
+		if ( ! $session->file_exists( $site['path'] . '/wp-config.php' ) ) {
+			wp_send_json_error( array( 'message' => __( 'WordPress is not installed at that address yet.', 'cielo-hosting-solution' ) ) );
+		}
+
+		$is_main = $primary && $site['host'] === $primary;
+		if ( $is_main ) {
+			// The account's main domain: rename it in WHM.
+			$res = $account['api']->call(
+				'modifyacct',
+				array(
+					'api.version' => 1,
+					'user'        => $account['username'],
+					'DNS'         => $new_domain,
+				)
+			);
+			if ( empty( $res['metadata']['result'] ) ) {
+				$reason = isset( $res['metadata']['reason'] ) ? $res['metadata']['reason'] : __( 'unknown error', 'cielo-hosting-solution' );
+				/* translators: %s: error from WHM. */
+				wp_send_json_error( array( 'message' => sprintf( __( 'WHM could not change the domain: %s', 'cielo-hosting-solution' ), wp_strip_all_tags( (string) $reason ) ) ) );
+			}
+			update_post_meta( $hosting_id, 'skyhshoso_hosting_domain', $new_domain );
+			$session->forget_domains();
+		} else {
+			// Point the new domain at the same folder. The old address keeps
+			// working and WordPress redirects it to the new one.
+			$alias = substr( preg_replace( '/[^a-z0-9]/', '', $new_domain ), 0, 10 ) . wp_rand( 100, 999 );
+			$res   = $session->api2(
+				'AddonDomain',
+				'addaddondomain',
+				array(
+					'newdomain' => $new_domain,
+					'subdomain' => $alias,
+					'dir'       => $site['path'],
+				)
+			);
+			$row = is_array( $res ) && isset( $res['data'][0] ) ? $res['data'][0] : array();
+			if ( is_wp_error( $res ) || isset( $res['error'] ) || ( isset( $row['result'] ) && ! (int) $row['result'] ) ) {
+				$reason = is_wp_error( $res ) ? $res->get_error_message() : ( isset( $row['reason'] ) ? $row['reason'] : ( isset( $res['error'] ) ? $res['error'] : '' ) );
+				/* translators: %s: error from cPanel. */
+				wp_send_json_error( array( 'message' => sprintf( __( 'cPanel could not add the domain: %s', 'cielo-hosting-solution' ), wp_strip_all_tags( (string) $reason ) ) ) );
+			}
+		}
+
+		// Update the WordPress URLs inside the site.
+		$old_https = 'https://' . $site['host'];
+		$old_http  = 'http://' . $site['host'];
+		$new_url   = 'https://' . $new_domain;
+		$body      = 'update_option( \'siteurl\', ' . var_export( $new_url, true ) . " );\n"
+			. 'update_option( \'home\', ' . var_export( $new_url, true ) . " );\n"
+			. "global \$wpdb;\n"
+			. 'foreach ( array( ' . var_export( $old_https, true ) . ', ' . var_export( $old_http, true ) . " ) as \$cielohs_old ) {\n"
+			. "\t\$wpdb->query( \$wpdb->prepare( \"UPDATE {\$wpdb->posts} SET post_content = REPLACE( post_content, %s, %s )\", \$cielohs_old, " . var_export( $new_url, true ) . " ) );\n"
+			. "}\n"
+			. "wp_cache_flush();\n";
+		$ran = $session->run_wp_script( $site['path'], $new_domain, $body );
+
+		$session->uapi( 'SSL', 'start_autossl_check' );
+		self::record_site( $hosting_id, $new_url, $site['path'], 'https://' . $site['host'] );
+		if ( method_exists( 'SkyHSHOSO_WHM_API', 'clear_stats_cache' ) ) {
+			SkyHSHOSO_WHM_API::clear_stats_cache( $hosting_id );
+		}
+
+		if ( is_wp_error( $ran ) ) {
+			self::log( 'URL update after domain change failed for ' . $new_domain . ': ' . $ran->get_error_message() );
+			wp_send_json_success(
+				array(
+					/* translators: 1: new domain, 2: new URL. */
+					'message' => sprintf( __( '%1$s now points at the site, but its WordPress address could not be updated automatically. In WP Admin, go to Settings > General and set both addresses to %2$s.', 'cielo-hosting-solution' ), $new_domain, $new_url ),
+				)
+			);
+		}
+		wp_send_json_success(
+			array(
+				/* translators: %s: new domain. */
+				'message' => sprintf( __( 'The site now uses %s. The SSL certificate can take a few minutes.', 'cielo-hosting-solution' ), $new_domain ),
+			)
+		);
+	}
+
+	public static function ajax_reset_password() {
+		$hosting_id = Cielo_HS_Access::verify_client_request();
+		self::require_owner( $hosting_id );
+		$account = self::account_or_fail( $hosting_id );
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- nonce verified; passwords are used verbatim.
+		$password = isset( $_POST['password'] ) ? (string) wp_unslash( $_POST['password'] ) : '';
+		if ( strlen( $password ) < 10 ) {
+			wp_send_json_error( array( 'message' => __( 'Use at least 10 characters.', 'cielo-hosting-solution' ) ) );
+		}
+		$res = $account['api']->call(
+			'passwd',
+			array(
+				'api.version' => 1,
+				'user'        => $account['username'],
+				'password'    => $password,
+			)
+		);
+		if ( empty( $res['metadata']['result'] ) ) {
+			$reason = isset( $res['metadata']['reason'] ) ? $res['metadata']['reason'] : __( 'unknown error', 'cielo-hosting-solution' );
+			/* translators: %s: error from WHM. */
+			wp_send_json_error( array( 'message' => sprintf( __( 'The password was not changed: %s', 'cielo-hosting-solution' ), wp_strip_all_tags( (string) $reason ) ) ) );
+		}
+		// The provisioning email's temporary password is no longer valid.
+		delete_post_meta( $hosting_id, '_skyhshoso_hosting_temp_password' );
+		wp_send_json_success( array( 'message' => __( 'cPanel password changed.', 'cielo-hosting-solution' ) ) );
+	}
+
+	public static function ajax_ssh() {
+		$hosting_id = Cielo_HS_Access::verify_client_request();
+		self::require_owner( $hosting_id );
+		if ( ! Cielo_HS_Settings::get( 'allow_ssh' ) ) {
+			wp_send_json_error( array( 'message' => __( 'SSH changes are turned off on this site.', 'cielo-hosting-solution' ) ) );
+		}
+		$account = self::account_or_fail( $hosting_id );
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified in verify_client_request().
+		$enable = ! empty( $_POST['enable'] ) && '0' !== $_POST['enable'];
+		$res    = $account['api']->call(
+			'modifyacct',
+			array(
+				'api.version' => 1,
+				'user'        => $account['username'],
+				'HASSHELL'    => $enable ? 1 : 0,
+			)
+		);
+		if ( empty( $res['metadata']['result'] ) ) {
+			$reason = isset( $res['metadata']['reason'] ) ? $res['metadata']['reason'] : __( 'unknown error', 'cielo-hosting-solution' );
+			/* translators: %s: error from WHM. */
+			wp_send_json_error( array( 'message' => sprintf( __( 'SSH was not changed: %s', 'cielo-hosting-solution' ), wp_strip_all_tags( (string) $reason ) ) ) );
+		}
+		wp_send_json_success( array( 'message' => $enable ? __( 'SSH is on.', 'cielo-hosting-solution' ) : __( 'SSH is off.', 'cielo-hosting-solution' ) ) );
+	}
+
+	/* ------------------------------------------------------------------ */
+	/* Helpers                                                            */
+	/* ------------------------------------------------------------------ */
+
+	/** Password and SSH changes are for the owner (or an admin), not collaborators. */
+	private static function require_owner( $hosting_id ) {
+		$owner = (int) get_post_field( 'post_author', $hosting_id );
+		if ( get_current_user_id() !== $owner && ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Only the account owner can change this.', 'cielo-hosting-solution' ) ), 403 );
+		}
+	}
+
+	private static function record_site( $hosting_id, $url, $path, $old_url = '' ) {
+		$existing = array();
+		if ( $old_url ) {
+			$existing = get_posts(
+				array(
+					'post_type'      => self::POST_TYPE,
+					'post_status'    => 'any',
+					'posts_per_page' => 1,
+					'fields'         => 'ids',
+					'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- small table, one lookup.
+						array(
+							'key'   => '_cielohs_hosting_id',
+							'value' => $hosting_id,
+						),
+						array(
+							'key'   => '_cielohs_site_url',
+							'value' => $old_url,
+						),
+					),
+				)
+			);
+		}
+		$host = wp_parse_url( $url, PHP_URL_HOST );
+		$data = array(
+			'post_type'   => self::POST_TYPE,
+			'post_status' => 'publish',
+			'post_title'  => $host ? $host : $url,
+			'post_author' => (int) get_post_field( 'post_author', $hosting_id ),
+		);
+		if ( $existing ) {
+			$data['ID'] = (int) $existing[0];
+			$post_id    = wp_update_post( $data );
+		} else {
+			$post_id = wp_insert_post( $data );
+		}
+		if ( $post_id && ! is_wp_error( $post_id ) ) {
+			update_post_meta( $post_id, '_cielohs_hosting_id', (int) $hosting_id );
+			update_post_meta( $post_id, '_cielohs_site_url', $url );
+			update_post_meta( $post_id, '_cielohs_path', $path );
+		}
+	}
+
+	private static function log( $message ) {
+		if ( class_exists( 'SkyHSHOSO_Logger' ) ) {
+			SkyHSHOSO_Logger::error( $message, array( 'source' => 'cielo_hosting_solution' ) );
+		}
+	}
+}
