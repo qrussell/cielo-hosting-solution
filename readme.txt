@@ -26,7 +26,7 @@ An add-on for SkyHS Hosting Solution. It adds to the SkyHS client dashboard and 
 
 Choose how clients get WordPress sites under SkyHS > Settings > Cielo: included with hosting, billed per site (SkyHS site plans), or both. Every client panel and admin tab can be turned on or off.
 
-Requires SkyHS Hosting Solution 1.0.8 or later with the Cielo hook patches (hooks version 2).
+Requires SkyHS Hosting Solution 1.0.8 or later with the Cielo hooks (hooks version 2). On activation Cielo adds them to an installed stock SkyHS 1.0.8 itself (with a backup and an Undo button), or you can install the patched SkyHS build from the Cielo releases.
 
 == Changelog ==
 

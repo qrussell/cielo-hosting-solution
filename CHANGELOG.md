@@ -2,7 +2,9 @@
 
 ## 2.0.0
 
-Cielo Hosting Solution is now an add-on for SkyHS Hosting Solution instead of a fork of it. It needs SkyHS 1.0.8 or later with the Cielo hook patches (the `skyhs-upstream` branch, released as `skyhs-<version>-cielo.<n>`).
+Cielo Hosting Solution is now an add-on for SkyHS Hosting Solution instead of a fork of it. It needs SkyHS 1.0.8 or later with a few small Cielo hooks. Either install the patched SkyHS build (released as `skyhs-<version>-cielo.<n>`), or let Cielo add the hooks to the SkyHS you already have.
+
+- **Patches an installed SkyHS:** on activation, Cielo adds its hooks to stock SkyHS 1.0.8 (originals are backed up to `uploads/cielohs-skyhs-backup`). It re-applies them after SkyHS updates itself, and refuses to touch a SkyHS version whose code it doesn't recognise. "Patch SkyHS now" and "Undo" are on the Cielo settings tab.
 
 - Client dashboard: free subdomain setup, WordPress install (WP Toolkit or Installatron), one-click WordPress login, domain change, password reset and optional SSH access on each hosting record.
 - External cPanel accounts: clients can link cPanel accounts hosted elsewhere and list and log in to their WordPress sites.

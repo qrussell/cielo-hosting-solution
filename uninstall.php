@@ -11,6 +11,7 @@ defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
 delete_option( 'cielohs_settings' );
 delete_option( 'cielohs_wpt_sets' );
+delete_option( 'cielohs_skyhs_patch_log' );
 
 if ( defined( 'CIELOHS_REMOVE_ALL_DATA' ) && CIELOHS_REMOVE_ALL_DATA ) {
 	$cielohs_ids = get_posts(
