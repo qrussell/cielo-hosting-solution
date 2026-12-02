@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+- **Upgrading from Cielo 1.x keeps your setup.** On the first admin page load, Cielo copies the 1.x settings (base domains and system subdomain, installers, WP Toolkit sets, PayPal mode, the `cielo` username prefix) into the Cielo settings tab, moves linked external cPanel accounts and client-installed site records to the add-on's own lists, and moves the old fleet-sync copies of sites to the trash. Nothing is deleted, and a notice lists what moved.
+
 ## 2.0.0
 
 Cielo Hosting Solution is now an add-on for SkyHS Hosting Solution instead of a fork of it. It needs SkyHS 1.0.8 or later with a few small Cielo hooks. Either install the patched SkyHS build (released as `skyhs-<version>-cielo.<n>`), or let Cielo add the hooks to the SkyHS you already have.
