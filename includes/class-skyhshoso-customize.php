@@ -703,7 +703,8 @@ class SkyHSHOSO_Customize {
             $filtered[] = $item;
         }
 
-        return $filtered;
+        // Cielo patch: let add-ons add, remove or reorder dashboard menu items.
+        return (array) apply_filters( 'skyhshoso_dashboard_nav_items', $filtered );
     }
 }
 
