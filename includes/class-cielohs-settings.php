@@ -33,6 +33,7 @@ final class Cielo_HS_Settings {
 			'wpt_sets_allowed' => array(),
 			'paypal_strict'    => 1,
 			'allow_ssh'        => 0,
+			'fleet_wp_sites'   => 1,
 		);
 	}
 
@@ -128,6 +129,7 @@ final class Cielo_HS_Settings {
 
 		$out['paypal_strict'] = empty( $input['paypal_strict'] ) ? 0 : 1;
 		$out['allow_ssh']     = empty( $input['allow_ssh'] ) ? 0 : 1;
+		$out['fleet_wp_sites'] = empty( $input['fleet_wp_sites'] ) ? 0 : 1;
 		return $out;
 	}
 
@@ -196,6 +198,14 @@ final class Cielo_HS_Settings {
 				<label style="font-weight:400;">
 					<input type="checkbox" name="<?php echo esc_attr( self::OPTION ); ?>[allow_ssh]" value="1" <?php checked( ! empty( $o['allow_ssh'] ) ); ?> />
 					<?php esc_html_e( 'Let hosting owners turn SSH access on and off from their dashboard.', 'cielo-hosting-solution' ); ?>
+				</label>
+			</div>
+
+			<div class="skyhshoso-wizard-form-group">
+				<label><?php esc_html_e( 'Billed WordPress sites tab', 'cielo-hosting-solution' ); ?></label>
+				<label style="font-weight:400;">
+					<input type="checkbox" name="<?php echo esc_attr( self::OPTION ); ?>[fleet_wp_sites]" value="1" <?php checked( ! empty( $o['fleet_wp_sites'] ) ); ?> />
+					<?php esc_html_e( 'Show the SkyHS WordPress Sites manager as a tab on the WordPress Fleet page, so admins can add, suspend and delete billed WordPress site records there. Needs the SkyHS WP Sites module turned on.', 'cielo-hosting-solution' ); ?>
 				</label>
 			</div>
 

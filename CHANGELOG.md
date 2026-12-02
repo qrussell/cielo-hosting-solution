@@ -6,7 +6,7 @@ Cielo Hosting Solution is now an add-on for SkyHS Hosting Solution instead of a 
 
 - Client dashboard: free subdomain setup, WordPress install (WP Toolkit or Installatron), one-click WordPress login, domain change, password reset and optional SSH access on each hosting record.
 - External cPanel accounts: clients can link cPanel accounts hosted elsewhere and list and log in to their WordPress sites.
-- Admin "WordPress Fleet" page: WordPress installs on every WHM server, matched to hosting records and subscriptions.
+- Admin "WordPress Fleet" page: WordPress installs on every WHM server, matched to hosting records and subscriptions. An optional "Billed WP Sites" tab (on by default, switch in Cielo settings) shows SkyHS's WordPress Sites manager for adding, suspending and deleting billed site records.
 - PayPal strict cart: hosting plans are checked out on their own.
 - New account defaults: contact email set to the owner, optional username prefix.
 - Settings live on a "Cielo" tab in SkyHS settings.
