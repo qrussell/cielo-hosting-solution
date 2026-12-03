@@ -5,7 +5,7 @@ Requires at least: 6.5
 Tested up to: 6.9
 Requires PHP: 7.4
 Requires Plugins: skyhs-hosting-solution
-Stable tag: 2.0.0
+Stable tag: 2.0.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,10 @@ Choose how clients get WordPress sites under SkyHS > Settings > Cielo: included 
 Requires SkyHS Hosting Solution 1.0.8 or later with the Cielo hooks (hooks version 2). On activation Cielo adds them to an installed stock SkyHS 1.0.8 itself (with a backup and an Undo button), or you can install the patched SkyHS build from the Cielo releases.
 
 == Changelog ==
+
+= 2.0.1 =
+* Fix: upgrading from Cielo 1.x copies its settings, external cPanel accounts and client site records into 2.0 (once, nothing deleted).
+* Fix: the WordPress site scan checks every domain before subfolders, and works when cPanel blocks DomainInfo.
 
 = 2.0.0 =
 * Rebuilt as an add-on for SkyHS Hosting Solution. See CHANGELOG.md.

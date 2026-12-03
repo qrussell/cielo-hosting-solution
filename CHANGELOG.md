@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 2.0.1 (2026-12-03)
+
+Fixes for sites upgrading from Cielo 1.x, and a sturdier WordPress site scan.
 
 ### Fixes
 - **WordPress site scan is sturdier.** Every domain's main folder is checked before any subfolder, so accounts with many domains no longer miss whole sites, and accounts where cPanel blocks the DomainInfo feature fall back to the older API (as Cielo 1.x did).
