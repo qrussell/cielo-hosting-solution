@@ -50,7 +50,7 @@ final class Cielo_HS_External_CPanel {
 	/* Storage                                                            */
 	/* ------------------------------------------------------------------ */
 
-	private static function encrypt( $value ) {
+	public static function encrypt( $value ) {
 		return class_exists( 'SkyHSHOSO_Crypto' ) ? SkyHSHOSO_Crypto::encrypt( $value ) : $value;
 	}
 

@@ -15,7 +15,7 @@ abstract class Cielo_HS_CPanel_Session {
 	const SKIP_DIRS = array( 'cgi-bin', '.well-known', 'wp-admin', 'wp-includes', 'wp-content', 'css', 'js', 'images', 'img', 'assets' );
 
 	/** Upper bound on file checks per scan, so a large account cannot stall a request. */
-	const MAX_CHECKS = 60;
+	const MAX_CHECKS = 150;
 
 	/** @var string cPanel user name. */
 	protected $user;
@@ -79,6 +79,12 @@ abstract class Cielo_HS_CPanel_Session {
 			return $res;
 		}
 		if ( ! $res['status'] || ! is_array( $res['data'] ) ) {
+			// Some cPanel feature lists block DomainInfo; the older API 2 calls still work there.
+			$fallback = $this->domains_from_api2();
+			if ( $fallback ) {
+				$this->domains = $fallback;
+				return $this->domains;
+			}
 			return new WP_Error( 'cielohs_domains', $res['errors'] ? implode( ' ', $res['errors'] ) : __( 'Could not read the account domains.', 'cielo-hosting-solution' ) );
 		}
 		$data = $res['data'];
@@ -105,6 +111,49 @@ abstract class Cielo_HS_CPanel_Session {
 		}
 		$this->domains = array_values( $out );
 		return $this->domains;
+	}
+
+	/**
+	 * Main, addon and subdomains from cPanel API 2, for accounts where
+	 * DomainInfo is not allowed.
+	 *
+	 * @return array[] Same shape as domains(); empty when nothing answered.
+	 */
+	private function domains_from_api2() {
+		$out  = array();
+		$main = $this->api2( 'DomainLookup', 'getmaindomain' );
+		if ( ! is_wp_error( $main ) && ! empty( $main['data'][0]['main_domain'] ) ) {
+			$domain         = strtolower( (string) $main['data'][0]['main_domain'] );
+			$out[ $domain ] = array(
+				'domain'  => $domain,
+				'docroot' => 'public_html',
+				'type'    => 'main',
+			);
+		}
+		$lists = array(
+			'addon' => array( 'AddonDomain', 'listaddondomains' ),
+			'sub'   => array( 'SubDomain', 'listsubdomains' ),
+		);
+		foreach ( $lists as $type => $call ) {
+			$res = $this->api2( $call[0], $call[1] );
+			if ( is_wp_error( $res ) || empty( $res['data'] ) || ! is_array( $res['data'] ) ) {
+				continue;
+			}
+			foreach ( $res['data'] as $entry ) {
+				if ( empty( $entry['domain'] ) ) {
+					continue;
+				}
+				$domain = strtolower( (string) $entry['domain'] );
+				if ( ! isset( $out[ $domain ] ) ) {
+					$out[ $domain ] = array(
+						'domain'  => $domain,
+						'docroot' => $this->relative_to_home( isset( $entry['dir'] ) ? $entry['dir'] : ( isset( $entry['basedir'] ) ? $entry['basedir'] : '' ) ),
+						'type'    => $type,
+					);
+				}
+			}
+		}
+		return array_values( $out );
 	}
 
 	public function forget_domains() {
@@ -184,29 +233,35 @@ abstract class Cielo_HS_CPanel_Session {
 		$found  = array();
 		$seen   = array();
 		$checks = 0;
+		$check  = function ( $domain, $docroot, $sub ) use ( &$found, &$seen, &$checks ) {
+			$path = '' === $sub ? $docroot : $docroot . '/' . $sub;
+			if ( isset( $seen[ $path ] ) || $checks >= self::MAX_CHECKS ) {
+				return;
+			}
+			$seen[ $path ] = true;
+			++$checks;
+			if ( $this->file_exists( $path . '/wp-config.php' ) ) {
+				$found[] = array(
+					'url'  => 'https://' . $domain . ( '' === $sub ? '' : '/' . $sub ),
+					'path' => $path,
+				);
+			}
+		};
+
+		// Every site root first, so a big account never misses a whole domain.
 		foreach ( $domains as $d ) {
-			$candidates = array( '' );
+			$check( $d['domain'], $d['docroot'], '' );
+		}
+		// Then one level of subfolders (blog/, wp/, shop/ ...).
+		foreach ( $domains as $d ) {
+			if ( $checks >= self::MAX_CHECKS ) {
+				break;
+			}
 			foreach ( $this->list_dirs( $d['docroot'] ) as $dir ) {
 				if ( '' === $dir || '.' === $dir[0] || in_array( strtolower( $dir ), self::SKIP_DIRS, true ) ) {
 					continue;
 				}
-				$candidates[] = $dir;
-			}
-			foreach ( $candidates as $sub ) {
-				$path = '' === $sub ? $d['docroot'] : $d['docroot'] . '/' . $sub;
-				if ( isset( $seen[ $path ] ) ) {
-					continue;
-				}
-				$seen[ $path ] = true;
-				if ( ++$checks > self::MAX_CHECKS ) {
-					break 2;
-				}
-				if ( $this->file_exists( $path . '/wp-config.php' ) ) {
-					$found[] = array(
-						'url'  => 'https://' . $d['domain'] . ( '' === $sub ? '' : '/' . $sub ),
-						'path' => $path,
-					);
-				}
+				$check( $d['domain'], $d['docroot'], $dir );
 			}
 		}
 		return $found;

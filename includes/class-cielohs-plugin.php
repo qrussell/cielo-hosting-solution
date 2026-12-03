@@ -47,6 +47,7 @@ final class Cielo_HS_Plugin {
 		require_once $dir . 'class-cielohs-client-tab.php';
 		require_once $dir . 'class-cielohs-paypal-cart.php';
 		require_once $dir . 'admin/class-cielohs-admin-fleet.php';
+		require_once $dir . 'class-cielohs-migration.php';
 
 		Cielo_HS_Settings::init();
 		Cielo_HS_Provisioning::init();
@@ -55,6 +56,7 @@ final class Cielo_HS_Plugin {
 		Cielo_HS_Client_Tab::init();
 		Cielo_HS_PayPal_Cart::init();
 		Cielo_HS_Admin_Fleet::init();
+		Cielo_HS_Migration::init();
 
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_frontend' ), 20 );
 	}
