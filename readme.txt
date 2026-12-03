@@ -5,7 +5,7 @@ Requires at least: 6.5
 Tested up to: 6.9
 Requires PHP: 7.4
 Requires Plugins: skyhs-hosting-solution
-Stable tag: 2.0.1
+Stable tag: 2.0.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,10 @@ Choose how clients get WordPress sites under SkyHS > Settings > Cielo: included 
 Requires SkyHS Hosting Solution 1.0.8 or later with the Cielo hooks (hooks version 2). On activation Cielo adds them to an installed stock SkyHS 1.0.8 itself (with a backup and an Undo button), or you can install the patched SkyHS build from the Cielo releases.
 
 == Changelog ==
+
+= 2.0.2 =
+* Change: the WordPress tab groups sites by hosting plan with one Add WordPress site form (pick the plan) and a Buy hosting button; each plan's page shows the same list for that plan.
+* Change: external cPanel accounts moved to the WordPress tab.
 
 = 2.0.1 =
 * Fix: upgrading from Cielo 1.x copies its settings, external cPanel accounts and client site records into 2.0 (once, nothing deleted).

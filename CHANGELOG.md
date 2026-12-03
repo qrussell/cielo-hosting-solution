@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 2.0.2 (2026-12-03)
+
+One list of WordPress sites for the WordPress tab and each hosting plan.
 
 ### Changes
 - **One list of WordPress sites, two views.** The WordPress tab lists every site grouped by hosting plan (sorted by plan name), with one "Add WordPress site" form where you pick the plan, a "Buy hosting" button, plans that aren't set up yet, and external cPanel accounts. A plan's Manage page shows the same list for just that plan, with a link to all sites.
