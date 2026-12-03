@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+- **One list of WordPress sites, two views.** The WordPress tab lists every site grouped by hosting plan (sorted by plan name), with one "Add WordPress site" form where you pick the plan, a "Buy hosting" button, plans that aren't set up yet, and external cPanel accounts. A plan's Manage page shows the same list for just that plan, with a link to all sites.
+- External cPanel accounts moved from the Hosting tab to the WordPress tab (when that tab is on).
+
 ## 2.0.1 (2026-12-03)
 
 Fixes for sites upgrading from Cielo 1.x, and a sturdier WordPress site scan.

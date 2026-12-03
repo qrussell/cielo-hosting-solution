@@ -72,7 +72,8 @@ final class Cielo_HS_Client_Sites {
 		<div class="cielohs-panel" data-hosting-id="<?php echo esc_attr( $hosting_id ); ?>">
 			<?php
 			if ( $show_sites ) {
-				self::render_sites_card( $hosting_id, __( 'WordPress sites', 'cielo-hosting-solution' ) );
+				$all_url = Cielo_HS_Settings::get( 'client_tab' ) ? add_query_arg( 'tab', Cielo_HS_Client_Tab::TAB, remove_query_arg( 'hosting_id' ) ) : '';
+				self::render_sites_card( $hosting_id, __( 'WordPress sites on this plan', 'cielo-hosting-solution' ), '', 'inline', $all_url );
 			}
 			if ( $show_access ) {
 				self::render_access_card();
@@ -83,62 +84,113 @@ final class Cielo_HS_Client_Sites {
 	}
 
 	/**
-	 * One hosting account on the client "All WordPress Sites" tab: its sites
-	 * and, when allowed, the install form. Nothing for accounts that are not
-	 * set up yet or not active.
+	 * A plan as the WordPress tab shows it, or null when it has no cPanel
+	 * account yet or is not active.
+	 *
+	 * @return array|null { label, primary, ready }
 	 */
-	public static function render_overview_panel( $hosting_id, $manage_url = '' ) {
+	public static function plan_summary( $hosting_id ) {
 		$hosting_id = (int) $hosting_id;
 		if ( ! Cielo_HS_Access::can_manage( $hosting_id ) || 'skyhshoso_hosting' !== get_post_type( $hosting_id ) ) {
-			return false;
+			return null;
 		}
-		if ( '' === (string) get_post_meta( $hosting_id, 'skyhshoso_hosting_username', true ) || ! Cielo_HS_Provisioning::subscription_allows_setup( $hosting_id ) ) {
-			return false;
-		}
-		$domain  = (string) get_post_meta( $hosting_id, 'skyhshoso_hosting_domain', true );
-		$heading = get_post_field( 'post_title', $hosting_id ) . ( $domain ? ' · ' . $domain : '' );
+		$domain = (string) get_post_meta( $hosting_id, 'skyhshoso_hosting_domain', true );
+		return array(
+			'label'   => get_post_field( 'post_title', $hosting_id ) . ( $domain ? ' · ' . $domain : '' ),
+			'primary' => $domain,
+			'ready'   => '' !== (string) get_post_meta( $hosting_id, 'skyhshoso_hosting_username', true ) && Cielo_HS_Provisioning::subscription_allows_setup( $hosting_id ),
+		);
+	}
+
+	/**
+	 * One plan on the WordPress tab: the same sites card as the plan's own
+	 * page, with "Add a site to this plan" opening the tab's shared form.
+	 */
+	public static function render_overview_panel( $hosting_id, $label, $manage_url = '' ) {
 		?>
-		<div class="cielohs-panel" data-hosting-id="<?php echo esc_attr( $hosting_id ); ?>">
-			<?php self::render_sites_card( $hosting_id, $heading, $manage_url ); ?>
+		<div class="cielohs-panel" data-hosting-id="<?php echo esc_attr( (int) $hosting_id ); ?>">
+			<?php self::render_sites_card( (int) $hosting_id, $label, $manage_url, 'shared' ); ?>
 		</div>
 		<?php
-		return true;
 	}
 
 	/**
 	 * Sites list plus the install form (when clients may add sites).
 	 */
-	private static function render_sites_card( $hosting_id, $heading, $manage_url = '' ) {
-		$primary  = (string) get_post_meta( $hosting_id, 'skyhshoso_hosting_domain', true );
-		$bases    = Cielo_HS_Settings::base_domains();
-		if ( $primary && ! in_array( $primary, $bases, true ) ) {
-			array_unshift( $bases, $primary );
-		}
-		$engines  = Cielo_HS_Settings::engines();
-		$default  = (string) Cielo_HS_Settings::get( 'default_engine' );
-		$labels   = Cielo_HS_Settings::engine_labels();
-		$sets     = Cielo_HS_Settings::allowed_wpt_sets();
-		$install  = (bool) Cielo_HS_Settings::get( 'client_install' );
+	private static function render_sites_card( $hosting_id, $heading, $manage_url = '', $form = 'inline', $all_url = '' ) {
+		$primary = (string) get_post_meta( $hosting_id, 'skyhshoso_hosting_domain', true );
+		$install = (bool) Cielo_HS_Settings::get( 'client_install' );
 		?>
 			<div class="cielohs-card">
 				<div class="cielohs-card-head">
 					<h3><?php echo esc_html( $heading ); ?></h3>
 					<div class="cielohs-actions">
 						<?php if ( $manage_url ) : ?>
-							<a class="skyhshoso-button skyhshoso-button-secondary" href="<?php echo esc_url( $manage_url ); ?>"><?php esc_html_e( 'Manage hosting', 'cielo-hosting-solution' ); ?></a>
+							<a class="skyhshoso-button skyhshoso-button-secondary" href="<?php echo esc_url( $manage_url ); ?>"><?php esc_html_e( 'Manage plan', 'cielo-hosting-solution' ); ?></a>
+						<?php endif; ?>
+						<?php if ( $all_url ) : ?>
+							<a class="skyhshoso-button skyhshoso-button-secondary" href="<?php echo esc_url( $all_url ); ?>"><?php esc_html_e( 'All my WordPress sites', 'cielo-hosting-solution' ); ?></a>
 						<?php endif; ?>
 						<button type="button" class="skyhshoso-button skyhshoso-button-secondary cielohs-refresh-sites"><?php esc_html_e( 'Refresh', 'cielo-hosting-solution' ); ?></button>
-						<?php if ( $install ) : ?>
-							<button type="button" class="skyhshoso-button skyhshoso-button-primary cielohs-toggle" data-target="#cielohs-install-<?php echo esc_attr( $hosting_id ); ?>"><?php esc_html_e( 'Install WordPress', 'cielo-hosting-solution' ); ?></button>
+						<?php if ( $install && 'inline' === $form ) : ?>
+							<button type="button" class="skyhshoso-button skyhshoso-button-primary cielohs-toggle" data-target="#cielohs-install-<?php echo esc_attr( $hosting_id ); ?>"><?php esc_html_e( 'Add WordPress site', 'cielo-hosting-solution' ); ?></button>
+						<?php elseif ( $install ) : ?>
+							<button type="button" class="skyhshoso-button skyhshoso-button-primary cielohs-add-to-plan" data-plan="<?php echo esc_attr( $hosting_id ); ?>"><?php esc_html_e( 'Add a site to this plan', 'cielo-hosting-solution' ); ?></button>
 						<?php endif; ?>
 					</div>
 				</div>
 
 				<div class="cielohs-sites" aria-live="polite"><p class="cielohs-muted"><?php esc_html_e( 'Looking for WordPress sites…', 'cielo-hosting-solution' ); ?></p></div>
 
-				<?php if ( $install ) : ?>
-				<form class="cielohs-install cielohs-form" id="cielohs-install-<?php echo esc_attr( $hosting_id ); ?>" hidden>
+				<?php
+				if ( $install && 'inline' === $form ) {
+					self::render_install_form(
+						'cielohs-install-' . $hosting_id,
+						array(
+							$hosting_id => array(
+								'label'   => $heading,
+								'primary' => $primary,
+							),
+						)
+					);
+				}
+				?>
+			</div>
+		<?php
+	}
+
+	/**
+	 * The install form. One plan: the plan is fixed. Several plans (the
+	 * WordPress tab): the client picks the plan in the form.
+	 *
+	 * @param string  $form_id Element ID.
+	 * @param array[] $plans   hosting_id => { label, primary }.
+	 */
+	private static function render_install_form( $form_id, array $plans ) {
+		$first   = reset( $plans );
+		$primary = 1 === count( $plans ) ? (string) $first['primary'] : '';
+		$bases   = Cielo_HS_Settings::base_domains();
+		if ( $primary && ! in_array( $primary, $bases, true ) ) {
+			array_unshift( $bases, $primary );
+		}
+		$engines = Cielo_HS_Settings::engines();
+		$default = (string) Cielo_HS_Settings::get( 'default_engine' );
+		$labels  = Cielo_HS_Settings::engine_labels();
+		$sets    = Cielo_HS_Settings::allowed_wpt_sets();
+		?>
+				<form class="cielohs-install cielohs-form" id="<?php echo esc_attr( $form_id ); ?>" hidden>
 					<h4><?php esc_html_e( 'Install WordPress', 'cielo-hosting-solution' ); ?></h4>
+					<?php if ( 1 === count( $plans ) ) : ?>
+						<input type="hidden" name="hosting_id" value="<?php echo esc_attr( key( $plans ) ); ?>">
+					<?php else : ?>
+						<label class="cielohs-field"><?php esc_html_e( 'Hosting plan', 'cielo-hosting-solution' ); ?>
+							<select name="hosting_id">
+								<?php foreach ( $plans as $plan_id => $plan ) : ?>
+									<option value="<?php echo esc_attr( $plan_id ); ?>"><?php echo esc_html( $plan['label'] ); ?></option>
+								<?php endforeach; ?>
+							</select>
+						</label>
+					<?php endif; ?>
 					<fieldset class="cielohs-field">
 						<legend><?php esc_html_e( 'Address', 'cielo-hosting-solution' ); ?></legend>
 						<label class="cielohs-inline"><input type="radio" name="address_mode" value="sub" checked> <?php esc_html_e( 'A name on one of our domains', 'cielo-hosting-solution' ); ?></label>
@@ -156,8 +208,10 @@ final class Cielo_HS_Client_Sites {
 							<input type="text" name="own_domain" placeholder="example.com" autocomplete="off">
 							<p class="cielohs-muted"><?php esc_html_e( 'Point the domain at this server (A record or nameservers) so the site works and gets an SSL certificate.', 'cielo-hosting-solution' ); ?></p>
 						</div>
-						<?php if ( $primary ) : ?>
+						<?php if ( 1 === count( $plans ) && $primary ) : ?>
 							<label class="cielohs-inline"><input type="radio" name="address_mode" value="primary"> <?php echo esc_html( sprintf( /* translators: %s: main domain. */ __( 'The main domain (%s)', 'cielo-hosting-solution' ), $primary ) ); ?></label>
+						<?php elseif ( count( $plans ) > 1 ) : ?>
+							<label class="cielohs-inline"><input type="radio" name="address_mode" value="primary"> <?php esc_html_e( 'The plan\'s main domain', 'cielo-hosting-solution' ); ?></label>
 						<?php endif; ?>
 					</fieldset>
 
@@ -198,13 +252,25 @@ final class Cielo_HS_Client_Sites {
 
 					<div class="cielohs-actions">
 						<button type="submit" class="skyhshoso-button skyhshoso-button-primary"><?php esc_html_e( 'Install', 'cielo-hosting-solution' ); ?></button>
-						<button type="button" class="skyhshoso-button skyhshoso-button-secondary cielohs-toggle" data-target="#cielohs-install-<?php echo esc_attr( $hosting_id ); ?>"><?php esc_html_e( 'Cancel', 'cielo-hosting-solution' ); ?></button>
+						<button type="button" class="skyhshoso-button skyhshoso-button-secondary cielohs-toggle" data-target="#<?php echo esc_attr( $form_id ); ?>"><?php esc_html_e( 'Cancel', 'cielo-hosting-solution' ); ?></button>
 					</div>
 					<div class="cielohs-result" aria-live="polite"></div>
 				</form>
-				<?php endif; ?>
-			</div>
 		<?php
+	}
+
+	/**
+	 * The WordPress tab's single install form, for every active plan.
+	 *
+	 * @param array[] $plans hosting_id => { label, primary }.
+	 */
+	public static function render_shared_install_form( array $plans ) {
+		if ( ! $plans || ! Cielo_HS_Settings::get( 'client_install' ) ) {
+			return;
+		}
+		echo '<div class="cielohs-panel cielohs-shared-install"><div class="cielohs-card">';
+		self::render_install_form( 'cielohs-install-all', $plans );
+		echo '</div></div>';
 	}
 
 	/**

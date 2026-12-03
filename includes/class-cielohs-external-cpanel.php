@@ -126,6 +126,10 @@ final class Cielo_HS_External_CPanel {
 		if ( ! is_user_logged_in() ) {
 			return;
 		}
+		// With the WordPress tab on, external accounts live there, next to the client's plans.
+		if ( doing_action( 'skyhshoso_hosting_tab_before_list' ) && Cielo_HS_Settings::get( 'client_tab' ) ) {
+			return;
+		}
 		$accounts = self::accounts_for_current_user();
 		?>
 		<div class="cielohs-panel cielohs-external">
