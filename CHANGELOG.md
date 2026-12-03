@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Fixes
+- **WordPress site scan is sturdier.** Every domain's main folder is checked before any subfolder, so accounts with many domains no longer miss whole sites, and accounts where cPanel blocks the DomainInfo feature fall back to the older API (as Cielo 1.x did).
 - **Upgrading from Cielo 1.x keeps your setup.** On the first admin page load, Cielo copies the 1.x settings (base domains and system subdomain, installers, WP Toolkit sets, PayPal mode, the `cielo` username prefix) into the Cielo settings tab, moves linked external cPanel accounts and client-installed site records to the add-on's own lists, and moves the old fleet-sync copies of sites to the trash. Nothing is deleted, and a notice lists what moved.
 
 ## 2.0.0
