@@ -153,6 +153,17 @@
 		$form.find( '.cielohs-mode-own' ).prop( 'hidden', 'own' !== mode );
 	} );
 
+	// "Add a site to this plan" on the WordPress tab opens the shared form with that plan picked.
+	$( document ).on( 'click', '.cielohs-add-to-plan', function () {
+		var $form = $( '#cielohs-install-all' );
+		if ( ! $form.length ) {
+			return;
+		}
+		$form.find( 'select[name="hosting_id"]' ).val( String( $( this ).data( 'plan' ) ) );
+		$form.prop( 'hidden', false );
+		$form[ 0 ].scrollIntoView( { behavior: 'smooth', block: 'start' } );
+	} );
+
 	$( document ).on( 'submit', '.cielohs-install', function ( e ) {
 		e.preventDefault();
 		var $form = $( this );
@@ -179,8 +190,12 @@
 			}
 			show( $out, true, text );
 			$form.find( 'input[name="admin_pass"]' ).val( '' );
+			// The WordPress tab's shared form names the plan in a field; refresh that plan's list.
+			var $target = $( '.cielohs-panel[data-hosting-id="' + data.hosting_id + '"]' ).filter( function () {
+				return $( this ).find( '.cielohs-sites' ).length > 0;
+			} ).first();
 			setTimeout( function () {
-				loadSites( $panel );
+				loadSites( $target.length ? $target : $panel );
 			}, 15000 );
 		} ).fail( function ( xhr ) {
 			show( $out, false, errorText( xhr ) );

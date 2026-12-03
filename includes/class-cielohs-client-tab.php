@@ -90,32 +90,72 @@ final class Cielo_HS_Client_Tab {
 			)
 		);
 
-		echo '<div class="cielohs-all-sites">';
-
-		$shown = 0;
+		$plans   = array();
+		$waiting = array();
 		foreach ( $hosting as $hosting_id ) {
-			$manage = add_query_arg(
+			$plan = Cielo_HS_Client_Sites::plan_summary( $hosting_id );
+			if ( ! $plan ) {
+				continue;
+			}
+			if ( $plan['ready'] ) {
+				$plans[ $hosting_id ] = $plan;
+			} else {
+				$waiting[ $hosting_id ] = $plan;
+			}
+		}
+		$manage  = function ( $hosting_id ) use ( $base ) {
+			return add_query_arg(
 				array(
 					'tab'        => 'skyhshoso_hosting',
 					'hosting_id' => $hosting_id,
 				),
 				$base
 			);
-			if ( Cielo_HS_Client_Sites::render_overview_panel( $hosting_id, $manage ) ) {
-				++$shown;
+		};
+		$buy_url = add_query_arg(
+			array(
+				'tab'         => 'skyhshoso_hosting',
+				'new_hosting' => 1,
+			),
+			$base
+		);
+		$install = $plans && Cielo_HS_Settings::get( 'client_install' );
+		?>
+		<div class="cielohs-all-sites">
+			<div class="cielohs-toolbar cielohs-actions">
+				<?php if ( $install ) : ?>
+					<button type="button" class="skyhshoso-button skyhshoso-button-primary cielohs-toggle" data-target="#cielohs-install-all"><?php esc_html_e( 'Add WordPress site', 'cielo-hosting-solution' ); ?></button>
+				<?php endif; ?>
+				<a class="skyhshoso-button skyhshoso-button-secondary" href="<?php echo esc_url( $buy_url ); ?>"><?php esc_html_e( 'Buy hosting', 'cielo-hosting-solution' ); ?></a>
+			</div>
+			<?php
+			Cielo_HS_Client_Sites::render_shared_install_form( $plans );
+
+			foreach ( $plans as $hosting_id => $plan ) {
+				Cielo_HS_Client_Sites::render_overview_panel( $hosting_id, $plan['label'], $manage( $hosting_id ) );
 			}
-		}
 
-		self::render_billed_sites( $base );
+			foreach ( $waiting as $hosting_id => $plan ) {
+				?>
+				<div class="cielohs-panel"><div class="cielohs-card cielohs-row">
+					<span><strong><?php echo esc_html( $plan['label'] ); ?></strong> <span class="cielohs-muted"><?php esc_html_e( 'Not set up yet, or not active.', 'cielo-hosting-solution' ); ?></span></span>
+					<a class="skyhshoso-button skyhshoso-button-secondary" href="<?php echo esc_url( $manage( $hosting_id ) ); ?>"><?php esc_html_e( 'Manage plan', 'cielo-hosting-solution' ); ?></a>
+				</div></div>
+				<?php
+			}
 
-		if ( Cielo_HS_Settings::get( 'external_cpanel' ) ) {
-			Cielo_HS_External_CPanel::render_panel();
-		}
+			if ( ! $plans && ! $waiting ) {
+				echo '<p class="cielohs-muted">' . esc_html__( 'You have no hosting plan yet. Buy one to start adding WordPress sites.', 'cielo-hosting-solution' ) . '</p>';
+			}
 
-		if ( ! $shown ) {
-			echo '<p class="cielohs-muted">' . esc_html__( 'None of your hosting accounts is set up yet. Open one from the Hosting tab to get started.', 'cielo-hosting-solution' ) . '</p>';
-		}
-		echo '</div>';
+			self::render_billed_sites( $base );
+
+			if ( Cielo_HS_Settings::get( 'external_cpanel' ) ) {
+				Cielo_HS_External_CPanel::render_panel();
+			}
+			?>
+		</div>
+		<?php
 	}
 
 	/**
