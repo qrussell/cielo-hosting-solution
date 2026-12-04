@@ -17,6 +17,15 @@ abstract class Cielo_HS_CPanel_Session {
 	/** Upper bound on file checks per scan, so a large account cannot stall a request. */
 	const MAX_CHECKS = 150;
 
+	/** Folders auto-installers commonly use, checked even when listing folders fails. */
+	const COMMON_DIRS = array( 'wp', 'blog', 'wordpress' );
+
+	/** @var string[] What the last find_wordpress() did, for the admin scan report. */
+	protected $notes = array();
+
+	/** @var string First server error seen while checking files. */
+	protected $file_error = '';
+
 	/** @var string cPanel user name. */
 	protected $user;
 
@@ -49,7 +58,18 @@ abstract class Cielo_HS_CPanel_Session {
 			return new WP_Error( 'cielohs_cpanel_response', __( 'The cPanel server sent an unexpected answer.', 'cielo-hosting-solution' ) );
 		}
 		if ( isset( $raw['result'] ) && is_array( $raw['result'] ) ) {
-			$raw = $raw['result'];
+			$raw = $raw['result']; // json-api/cpanel, API version 3.
+		} elseif ( isset( $raw['data']['uapi'] ) && is_array( $raw['data']['uapi'] ) ) {
+			$raw = $raw['data']['uapi']; // WHM API 1 uapi_cpanel.
+		} elseif ( isset( $raw['data']['result'] ) && is_array( $raw['data']['result'] ) ) {
+			$raw = $raw['data']['result'];
+		} elseif ( isset( $raw['metadata'] ) && ! isset( $raw['status'] ) ) {
+			// A WHM envelope without a cPanel answer: WHM refused the call.
+			if ( empty( $raw['metadata']['result'] ) ) {
+				return new WP_Error( 'cielohs_whm', ! empty( $raw['metadata']['reason'] ) ? (string) $raw['metadata']['reason'] : __( 'The server refused the request.', 'cielo-hosting-solution' ) );
+			}
+		} elseif ( isset( $raw['cpanelresult']['error'] ) ) {
+			return new WP_Error( 'cielohs_whm', (string) $raw['cpanelresult']['error'] );
 		}
 		return array(
 			'status' => ! empty( $raw['status'] ),
@@ -109,6 +129,14 @@ abstract class Cielo_HS_CPanel_Session {
 				}
 			}
 		}
+		if ( count( $out ) <= 1 ) {
+			// Some servers only report the main domain here (as Cielo 1.x found); add the API 2 lists.
+			foreach ( $this->domains_from_api2() as $entry ) {
+				if ( ! isset( $out[ $entry['domain'] ] ) ) {
+					$out[ $entry['domain'] ] = $entry;
+				}
+			}
+		}
 		$this->domains = array_values( $out );
 		return $this->domains;
 	}
@@ -162,7 +190,19 @@ abstract class Cielo_HS_CPanel_Session {
 
 	public function file_exists( $relative_path ) {
 		$res = $this->uapi( 'Fileman', 'get_file_information', array( 'path' => $relative_path ) );
-		return ! is_wp_error( $res ) && $res['status'] && ! empty( $res['data'] );
+		if ( is_wp_error( $res ) ) {
+			if ( '' === $this->file_error ) {
+				$this->file_error = $res->get_error_message();
+			}
+			return false;
+		}
+		// cPanel answers status 1 for a file that exists and 0 with an error when it does not.
+		return (bool) $res['status'];
+	}
+
+	/** @return string[] */
+	public function scan_notes() {
+		return $this->notes;
 	}
 
 	/** @return string[] Sub-directory names. */
@@ -226,10 +266,17 @@ abstract class Cielo_HS_CPanel_Session {
 	 * @return array[]|WP_Error Each { url, path }.
 	 */
 	public function find_wordpress() {
-		$domains = $this->domains();
+		$this->notes      = array();
+		$this->file_error = '';
+		$domains          = $this->domains();
 		if ( is_wp_error( $domains ) ) {
+			$this->notes[] = 'Domains: ' . $domains->get_error_message();
 			return $domains;
 		}
+		$this->notes[] = 'Domains: ' . ( $domains ? implode( ', ', array_map( function ( $d ) {
+			return $d['domain'] . ' (' . $d['docroot'] . ')';
+		}, $domains ) ) : 'none' );
+
 		$found  = array();
 		$seen   = array();
 		$checks = 0;
@@ -257,11 +304,19 @@ abstract class Cielo_HS_CPanel_Session {
 			if ( $checks >= self::MAX_CHECKS ) {
 				break;
 			}
-			foreach ( $this->list_dirs( $d['docroot'] ) as $dir ) {
+			$dirs = array_unique( array_merge( self::COMMON_DIRS, $this->list_dirs( $d['docroot'] ) ) );
+			foreach ( $dirs as $dir ) {
 				if ( '' === $dir || '.' === $dir[0] || in_array( strtolower( $dir ), self::SKIP_DIRS, true ) ) {
 					continue;
 				}
 				$check( $d['domain'], $d['docroot'], $dir );
+			}
+		}
+		$this->notes[] = sprintf( 'Checked %d folders for wp-config.php, found %d.', $checks, count( $found ) );
+		if ( '' !== $this->file_error ) {
+			$this->notes[] = 'File check error: ' . $this->file_error;
+			if ( ! $found ) {
+				return new WP_Error( 'cielohs_scan', sprintf( /* translators: %s: error from the server. */ __( 'Could not check the account for WordPress: %s', 'cielo-hosting-solution' ), $this->file_error ) );
 			}
 		}
 		return $found;

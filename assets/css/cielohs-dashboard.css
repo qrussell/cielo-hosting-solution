@@ -76,3 +76,5 @@
 	.cielohs-install .cielohs-grid { grid-template-columns: 1fr; }
 }
 .cielohs-install .screen-reader-text, .cielohs-table .screen-reader-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.cielohs-scan-notes { margin: 8px 0 0; font-size: 0.85em; color: #646970; }
+.cielohs-scan-notes pre { white-space: pre-wrap; word-break: break-word; background: #f6f7f7; padding: 8px; border-radius: 4px; margin: 4px 0 0; }

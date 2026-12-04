@@ -388,38 +388,91 @@ final class Cielo_HS_Client_Sites {
 	public static function ajax_list_sites() {
 		$hosting_id = Cielo_HS_Access::verify_client_request();
 		$account    = self::account_or_fail( $hosting_id );
-		$sites      = self::collect_sites( $account );
-		if ( is_wp_error( $sites ) ) {
-			wp_send_json_error( array( 'message' => $sites->get_error_message() ) );
+		$notes      = array();
+		$sites      = self::collect_sites( $account, $hosting_id, $notes );
+		$out        = array();
+		if ( current_user_can( 'manage_options' ) ) {
+			// Admins see what the scan did, to tell "no sites" from "could not look".
+			array_unshift( $notes, 'cPanel account: ' . $account['username'] );
+			$out['notes'] = $notes;
 		}
-		wp_send_json_success( array( 'sites' => $sites ) );
+		if ( is_wp_error( $sites ) ) {
+			$out['message'] = $sites->get_error_message();
+			wp_send_json_error( $out );
+		}
+		$out['sites'] = $sites;
+		wp_send_json_success( $out );
 	}
 
 	/**
-	 * WordPress sites on an account: WP Toolkit's list plus a file scan.
+	 * WordPress sites on an account: sites added from this plan, WP
+	 * Toolkit's list, and a file scan of every domain.
 	 *
-	 * @param array $account From Cielo_HS_WHM::for_hosting().
+	 * @param array    $account    From Cielo_HS_WHM::for_hosting().
+	 * @param int      $hosting_id Plan, for the sites added from it.
+	 * @param string[] $notes      Filled with what each source found.
 	 * @return array[]|WP_Error Each with a url.
 	 */
-	private static function collect_sites( $account ) {
+	private static function collect_sites( $account, $hosting_id = 0, &$notes = array() ) {
 		$sites = array();
-		$wpt   = Cielo_HS_WHM::wpt_installations( $account['server_id'], $account['username'] );
-		if ( ! is_wp_error( $wpt ) ) {
-			foreach ( $wpt as $inst ) {
-				$sites[ $inst['url'] ] = array( 'url' => $inst['url'] );
+		$add   = function ( $url ) use ( &$sites ) {
+			$url = untrailingslashit( (string) $url );
+			$key = strtolower( preg_replace( '#^https?://(www\.)?#i', '', $url ) );
+			if ( '' !== $key && ! isset( $sites[ $key ] ) ) {
+				$sites[ $key ] = array( 'url' => $url );
 			}
+		};
+
+		$recorded = $hosting_id ? self::recorded_sites( $hosting_id ) : array();
+		foreach ( $recorded as $url ) {
+			$add( $url );
 		}
+		$notes[] = sprintf( 'Sites added from this plan: %d', count( $recorded ) );
+
+		$wpt = Cielo_HS_WHM::wpt_installations( $account['server_id'], $account['username'] );
+		if ( is_wp_error( $wpt ) ) {
+			$notes[] = 'WP Toolkit: ' . $wpt->get_error_message();
+		} else {
+			foreach ( $wpt as $inst ) {
+				$add( $inst['url'] );
+			}
+			$notes[] = sprintf( 'WP Toolkit: %d', count( $wpt ) );
+		}
+
 		// WP Toolkit misses sites installed by hand or by other installers.
 		$found = $account['session']->find_wordpress();
+		$notes = array_merge( $notes, $account['session']->scan_notes() );
 		if ( ! is_wp_error( $found ) ) {
 			foreach ( $found as $site ) {
-				$sites[ untrailingslashit( $site['url'] ) ] = array( 'url' => untrailingslashit( $site['url'] ) );
+				$add( $site['url'] );
 			}
-		} elseif ( is_wp_error( $wpt ) ) {
+		} elseif ( ! $sites ) {
 			return $found;
 		}
 		ksort( $sites );
 		return array_values( $sites );
+	}
+
+	/** @return string[] Site URLs recorded for the plan (installed from the dashboard, or moved from 1.x). */
+	private static function recorded_sites( $hosting_id ) {
+		$ids  = get_posts(
+			array(
+				'post_type'      => self::POST_TYPE,
+				'post_status'    => 'publish',
+				'posts_per_page' => 200,
+				'fields'         => 'ids',
+				'meta_key'       => '_cielohs_hosting_id', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- one plan.
+				'meta_value'     => (int) $hosting_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- one plan.
+			)
+		);
+		$urls = array();
+		foreach ( $ids as $id ) {
+			$url = (string) get_post_meta( $id, '_cielohs_site_url', true );
+			if ( '' !== $url ) {
+				$urls[] = $url;
+			}
+		}
+		return $urls;
 	}
 
 	public static function ajax_wp_login() {
@@ -470,7 +523,7 @@ final class Cielo_HS_Client_Sites {
 		$account = self::account_or_fail( $hosting_id );
 		$max     = (int) Cielo_HS_Settings::get( 'max_sites' );
 		if ( $max > 0 ) {
-			$existing = self::collect_sites( $account );
+			$existing = self::collect_sites( $account, $hosting_id );
 			if ( ! is_wp_error( $existing ) && count( $existing ) >= $max ) {
 				wp_send_json_error(
 					array(
