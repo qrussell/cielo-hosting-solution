@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.3 (2026-12-04)
+
+Switch the WordPress tab between "By plan" and "All sites", with cPanel login on every site.
+
+### Changes
+- **"By plan" / "All sites" switch.** The WordPress tab can show sites grouped by hosting plan, or one table of every site with its plan. The browser remembers the last view, and a new setting picks which view the tab opens on.
+- **cPanel button on every site.** Sites on hosting plans have WP Admin, cPanel and Change domain buttons in both views and on the plan's own page. cPanel opens without a password (WHM user session); a new "One-click cPanel login" setting turns it off.
+- Site rows put the address and buttons on one line, and the empty card above the site list is gone.
+
 ## 2.0.2 (2026-12-03)
 
 One list of WordPress sites for the WordPress tab and each hosting plan.
