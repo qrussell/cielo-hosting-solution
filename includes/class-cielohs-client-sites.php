@@ -178,80 +178,118 @@ final class Cielo_HS_Client_Sites {
 		$labels  = Cielo_HS_Settings::engine_labels();
 		$sets    = Cielo_HS_Settings::allowed_wpt_sets();
 		?>
-				<form class="cielohs-install cielohs-form" id="<?php echo esc_attr( $form_id ); ?>" hidden>
-					<h4><?php esc_html_e( 'Install WordPress', 'cielo-hosting-solution' ); ?></h4>
+				<form class="cielohs-install" id="<?php echo esc_attr( $form_id ); ?>" hidden>
+					<h4 class="cielohs-install-title"><?php esc_html_e( 'Install WordPress', 'cielo-hosting-solution' ); ?></h4>
+
 					<?php if ( 1 === count( $plans ) ) : ?>
 						<input type="hidden" name="hosting_id" value="<?php echo esc_attr( key( $plans ) ); ?>">
 					<?php else : ?>
-						<label class="cielohs-field"><?php esc_html_e( 'Hosting plan', 'cielo-hosting-solution' ); ?>
-							<select name="hosting_id">
-								<?php foreach ( $plans as $plan_id => $plan ) : ?>
-									<option value="<?php echo esc_attr( $plan_id ); ?>"><?php echo esc_html( $plan['label'] ); ?></option>
-								<?php endforeach; ?>
-							</select>
-						</label>
-					<?php endif; ?>
-					<fieldset class="cielohs-field">
-						<legend><?php esc_html_e( 'Address', 'cielo-hosting-solution' ); ?></legend>
-						<label class="cielohs-inline"><input type="radio" name="address_mode" value="sub" checked> <?php esc_html_e( 'A name on one of our domains', 'cielo-hosting-solution' ); ?></label>
-						<label class="cielohs-inline"><input type="radio" name="address_mode" value="own"> <?php esc_html_e( 'My own domain', 'cielo-hosting-solution' ); ?></label>
-						<div class="cielohs-row cielohs-mode-sub">
-							<input type="text" name="label" placeholder="<?php esc_attr_e( 'mysite', 'cielo-hosting-solution' ); ?>" pattern="[a-z0-9-]{1,32}" autocomplete="off">
-							<span>.</span>
-							<select name="base">
-								<?php foreach ( $bases as $base ) : ?>
-									<option value="<?php echo esc_attr( $base ); ?>"><?php echo esc_html( $base ); ?></option>
-								<?php endforeach; ?>
-							</select>
-						</div>
-						<div class="cielohs-row cielohs-mode-own" hidden>
-							<input type="text" name="own_domain" placeholder="example.com" autocomplete="off">
-							<p class="cielohs-muted"><?php esc_html_e( 'Point the domain at this server (A record or nameservers) so the site works and gets an SSL certificate.', 'cielo-hosting-solution' ); ?></p>
-						</div>
-						<?php if ( 1 === count( $plans ) && $primary ) : ?>
-							<label class="cielohs-inline"><input type="radio" name="address_mode" value="primary"> <?php echo esc_html( sprintf( /* translators: %s: main domain. */ __( 'The main domain (%s)', 'cielo-hosting-solution' ), $primary ) ); ?></label>
-						<?php elseif ( count( $plans ) > 1 ) : ?>
-							<label class="cielohs-inline"><input type="radio" name="address_mode" value="primary"> <?php esc_html_e( 'The plan\'s main domain', 'cielo-hosting-solution' ); ?></label>
-						<?php endif; ?>
-					</fieldset>
-
-					<div class="cielohs-grid">
-						<label class="cielohs-field"><?php esc_html_e( 'Admin username', 'cielo-hosting-solution' ); ?>
-							<input type="text" name="admin_user" value="" placeholder="<?php esc_attr_e( 'Leave empty to generate', 'cielo-hosting-solution' ); ?>" autocomplete="off">
-						</label>
-						<label class="cielohs-field"><?php esc_html_e( 'Admin email', 'cielo-hosting-solution' ); ?>
-							<input type="email" name="admin_email" value="<?php echo esc_attr( wp_get_current_user()->user_email ); ?>">
-						</label>
-						<label class="cielohs-field"><?php esc_html_e( 'Admin password', 'cielo-hosting-solution' ); ?>
-							<input type="password" name="admin_pass" placeholder="<?php esc_attr_e( 'Leave empty to generate', 'cielo-hosting-solution' ); ?>" autocomplete="new-password">
-						</label>
-						<label class="cielohs-field"><?php esc_html_e( 'Site title', 'cielo-hosting-solution' ); ?>
-							<input type="text" name="title" value="<?php esc_attr_e( 'My WordPress Site', 'cielo-hosting-solution' ); ?>">
-						</label>
-					</div>
-
-					<div class="cielohs-grid">
-						<label class="cielohs-field" <?php echo count( $engines ) < 2 ? 'hidden' : ''; ?>><?php esc_html_e( 'Installer', 'cielo-hosting-solution' ); ?>
-							<select name="engine">
-								<?php foreach ( $engines as $engine ) : ?>
-									<option value="<?php echo esc_attr( $engine ); ?>" <?php selected( $default, $engine ); ?>><?php echo esc_html( $labels[ $engine ] ); ?></option>
-								<?php endforeach; ?>
-							</select>
-						</label>
-						<?php if ( $sets ) : ?>
-							<label class="cielohs-field"><?php esc_html_e( 'Starter plugins', 'cielo-hosting-solution' ); ?>
-								<select name="set_id">
-									<option value="0"><?php esc_html_e( 'None (clean install)', 'cielo-hosting-solution' ); ?></option>
-									<?php foreach ( $sets as $set_id => $set_name ) : ?>
-										<option value="<?php echo esc_attr( $set_id ); ?>"><?php echo esc_html( $set_name ); ?></option>
+						<div class="cielohs-step">
+							<h5><?php esc_html_e( 'Hosting plan', 'cielo-hosting-solution' ); ?></h5>
+							<label class="cielohs-field">
+								<span class="screen-reader-text"><?php esc_html_e( 'Hosting plan', 'cielo-hosting-solution' ); ?></span>
+								<select name="hosting_id">
+									<?php foreach ( $plans as $plan_id => $plan ) : ?>
+										<option value="<?php echo esc_attr( $plan_id ); ?>"><?php echo esc_html( $plan['label'] ); ?></option>
 									<?php endforeach; ?>
 								</select>
 							</label>
-						<?php endif; ?>
+						</div>
+					<?php endif; ?>
+
+					<fieldset class="cielohs-step">
+						<legend><h5><?php esc_html_e( 'Web address', 'cielo-hosting-solution' ); ?></h5></legend>
+						<div class="cielohs-choices">
+							<label class="cielohs-choice">
+								<input type="radio" name="address_mode" value="sub" checked>
+								<span><strong><?php esc_html_e( 'Free address', 'cielo-hosting-solution' ); ?></strong><small><?php esc_html_e( 'A name on one of our domains', 'cielo-hosting-solution' ); ?></small></span>
+							</label>
+							<label class="cielohs-choice">
+								<input type="radio" name="address_mode" value="own">
+								<span><strong><?php esc_html_e( 'My own domain', 'cielo-hosting-solution' ); ?></strong><small><?php esc_html_e( 'A domain you already own', 'cielo-hosting-solution' ); ?></small></span>
+							</label>
+							<?php if ( 1 === count( $plans ) && $primary ) : ?>
+								<label class="cielohs-choice">
+									<input type="radio" name="address_mode" value="primary">
+									<span><strong><?php esc_html_e( 'Main domain', 'cielo-hosting-solution' ); ?></strong><small><?php echo esc_html( $primary ); ?></small></span>
+								</label>
+							<?php elseif ( count( $plans ) > 1 ) : ?>
+								<label class="cielohs-choice">
+									<input type="radio" name="address_mode" value="primary">
+									<span><strong><?php esc_html_e( 'Main domain', 'cielo-hosting-solution' ); ?></strong><small><?php esc_html_e( 'The plan\'s own domain', 'cielo-hosting-solution' ); ?></small></span>
+								</label>
+							<?php endif; ?>
+						</div>
+						<div class="cielohs-mode-sub">
+							<label class="cielohs-field"><?php esc_html_e( 'Site name', 'cielo-hosting-solution' ); ?>
+								<span class="cielohs-domain-input">
+									<input type="text" name="label" placeholder="<?php esc_attr_e( 'mysite', 'cielo-hosting-solution' ); ?>" pattern="[a-z0-9-]{1,32}" autocomplete="off">
+									<span class="cielohs-dot">.</span>
+									<select name="base" aria-label="<?php esc_attr_e( 'Domain', 'cielo-hosting-solution' ); ?>">
+										<?php foreach ( $bases as $base ) : ?>
+											<option value="<?php echo esc_attr( $base ); ?>"><?php echo esc_html( $base ); ?></option>
+										<?php endforeach; ?>
+									</select>
+								</span>
+							</label>
+							<p class="cielohs-hint"><?php esc_html_e( 'Lowercase letters, numbers and hyphens. Leave empty to get a random name.', 'cielo-hosting-solution' ); ?></p>
+						</div>
+						<div class="cielohs-mode-own" hidden>
+							<label class="cielohs-field"><?php esc_html_e( 'Domain', 'cielo-hosting-solution' ); ?>
+								<input type="text" name="own_domain" placeholder="example.com" autocomplete="off">
+							</label>
+							<p class="cielohs-hint"><?php esc_html_e( 'Point the domain at this server (A record or nameservers) so the site works and gets an SSL certificate.', 'cielo-hosting-solution' ); ?></p>
+						</div>
+					</fieldset>
+
+					<div class="cielohs-step">
+						<h5><?php esc_html_e( 'Site details', 'cielo-hosting-solution' ); ?></h5>
+						<div class="cielohs-grid">
+							<label class="cielohs-field"><?php esc_html_e( 'Site title', 'cielo-hosting-solution' ); ?>
+								<input type="text" name="title" value="<?php esc_attr_e( 'My WordPress Site', 'cielo-hosting-solution' ); ?>">
+							</label>
+							<label class="cielohs-field"><?php esc_html_e( 'Admin email', 'cielo-hosting-solution' ); ?>
+								<input type="email" name="admin_email" value="<?php echo esc_attr( wp_get_current_user()->user_email ); ?>">
+							</label>
+							<label class="cielohs-field"><?php esc_html_e( 'Admin username', 'cielo-hosting-solution' ); ?>
+								<input type="text" name="admin_user" value="" placeholder="<?php esc_attr_e( 'Leave empty to generate', 'cielo-hosting-solution' ); ?>" autocomplete="off">
+							</label>
+							<label class="cielohs-field"><?php esc_html_e( 'Admin password', 'cielo-hosting-solution' ); ?>
+								<input type="password" name="admin_pass" placeholder="<?php esc_attr_e( 'Leave empty to generate', 'cielo-hosting-solution' ); ?>" autocomplete="new-password">
+							</label>
+						</div>
+						<p class="cielohs-hint"><?php esc_html_e( 'A generated password is shown once when the install starts, so you can save it.', 'cielo-hosting-solution' ); ?></p>
 					</div>
 
-					<div class="cielohs-actions">
-						<button type="submit" class="skyhshoso-button skyhshoso-button-primary"><?php esc_html_e( 'Install', 'cielo-hosting-solution' ); ?></button>
+					<?php if ( count( $engines ) > 1 || $sets ) : ?>
+						<div class="cielohs-step">
+							<h5><?php esc_html_e( 'Options', 'cielo-hosting-solution' ); ?></h5>
+							<div class="cielohs-grid">
+					<?php endif; ?>
+								<label class="cielohs-field" <?php echo count( $engines ) < 2 ? 'hidden' : ''; ?>><?php esc_html_e( 'Installer', 'cielo-hosting-solution' ); ?>
+									<select name="engine">
+										<?php foreach ( $engines as $engine ) : ?>
+											<option value="<?php echo esc_attr( $engine ); ?>" <?php selected( $default, $engine ); ?>><?php echo esc_html( $labels[ $engine ] ); ?></option>
+										<?php endforeach; ?>
+									</select>
+								</label>
+								<?php if ( $sets ) : ?>
+									<label class="cielohs-field"><?php esc_html_e( 'Starter plugins', 'cielo-hosting-solution' ); ?>
+										<select name="set_id">
+											<option value="0"><?php esc_html_e( 'None (clean install)', 'cielo-hosting-solution' ); ?></option>
+											<?php foreach ( $sets as $set_id => $set_name ) : ?>
+												<option value="<?php echo esc_attr( $set_id ); ?>"><?php echo esc_html( $set_name ); ?></option>
+											<?php endforeach; ?>
+										</select>
+									</label>
+								<?php endif; ?>
+					<?php if ( count( $engines ) > 1 || $sets ) : ?>
+							</div>
+						</div>
+					<?php endif; ?>
+
+					<div class="cielohs-actions cielohs-install-actions">
+						<button type="submit" class="skyhshoso-button skyhshoso-button-primary"><?php esc_html_e( 'Install WordPress', 'cielo-hosting-solution' ); ?></button>
 						<button type="button" class="skyhshoso-button skyhshoso-button-secondary cielohs-toggle" data-target="#<?php echo esc_attr( $form_id ); ?>"><?php esc_html_e( 'Cancel', 'cielo-hosting-solution' ); ?></button>
 					</div>
 					<div class="cielohs-result" aria-live="polite"></div>
