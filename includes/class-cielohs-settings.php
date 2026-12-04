@@ -28,6 +28,7 @@ final class Cielo_HS_Settings {
 		return array(
 			'base_domains'     => '',
 			'username_prefix'  => '',
+			'system_domain'    => '',
 			'engines'          => array( 'wptoolkit' ),
 			'default_engine'   => 'wptoolkit',
 			'wpt_sets_allowed' => array(),
@@ -42,6 +43,7 @@ final class Cielo_HS_Settings {
 			'client_install'   => 1,
 			'max_sites'        => 0,
 			'free_subdomain'   => 1,
+			'auto_setup'       => 1,
 			'external_cpanel'  => 1,
 			'account_access'   => 1,
 			'fleet_billing'    => 1,
@@ -74,7 +76,7 @@ final class Cielo_HS_Settings {
 	);
 
 	/** On/off switches, in the order the settings form shows them. */
-	const SWITCHES = array( 'client_tab', 'hide_skyhs_tab', 'hosting_panel', 'cpanel_login', 'client_install', 'free_subdomain', 'external_cpanel', 'account_access', 'allow_ssh', 'fleet_billing', 'fleet_live', 'fleet_wp_sites', 'paypal_strict', 'auto_patch' );
+	const SWITCHES = array( 'client_tab', 'hide_skyhs_tab', 'hosting_panel', 'cpanel_login', 'client_install', 'free_subdomain', 'auto_setup', 'external_cpanel', 'account_access', 'allow_ssh', 'fleet_billing', 'fleet_live', 'fleet_wp_sites', 'paypal_strict', 'auto_patch' );
 
 	/** Whether SkyHS has its billed WP Sites module turned on. */
 	public static function skyhs_wp_sites_on() {
@@ -102,6 +104,25 @@ final class Cielo_HS_Settings {
 			}
 		}
 		return array_values( $out );
+	}
+
+	/**
+	 * The base domain new hosting gets its random address on: the chosen
+	 * one, else Cielo 1.x's "system subdomain" when it is still a base
+	 * domain, else the first base domain. Empty when there are none.
+	 */
+	public static function system_domain() {
+		$bases  = self::base_domains();
+		$chosen = (string) self::get( 'system_domain' );
+		if ( '' !== $chosen && in_array( $chosen, $bases, true ) ) {
+			return $chosen;
+		}
+		$old    = (array) get_option( 'skyhshoso_settings_group', array() );
+		$legacy = ! empty( $old['system_subdomain'] ) ? Cielo_HS_Access::clean_domain( $old['system_subdomain'] ) : false;
+		if ( $legacy && in_array( $legacy, $bases, true ) ) {
+			return $legacy;
+		}
+		return $bases ? $bases[0] : '';
 	}
 
 	/** @return array[] Each with int id and string name. */
@@ -180,6 +201,8 @@ final class Cielo_HS_Settings {
 		if ( 'custom' !== $out['wp_model'] ) {
 			$out = array_merge( $out, self::MODELS[ $out['wp_model'] ] );
 		}
+		$system               = isset( $input['system_domain'] ) ? Cielo_HS_Access::clean_domain( $input['system_domain'] ) : false;
+		$out['system_domain'] = $system && in_array( $system, preg_split( '/\n/', $out['base_domains'] ), true ) ? $system : '';
 		$view                = isset( $input['default_view'] ) ? sanitize_key( $input['default_view'] ) : 'plan';
 		$out['default_view'] = in_array( $view, array( 'plan', 'all' ), true ) ? $view : 'plan';
 		$out['max_sites'] = isset( $input['max_sites'] ) ? min( 999, absint( $input['max_sites'] ) ) : 0;
@@ -202,6 +225,17 @@ final class Cielo_HS_Settings {
 				<label for="cielohs-base-domains"><?php esc_html_e( 'Base domains for new sites', 'cielo-hosting-solution' ); ?></label>
 				<textarea id="cielohs-base-domains" name="<?php echo esc_attr( self::OPTION ); ?>[base_domains]" rows="3" style="width:100%;max-width:480px;"><?php echo esc_textarea( $o['base_domains'] ); ?></textarea>
 				<p class="description"><?php esc_html_e( 'One per line. Clients can create sites as prefix.base-domain (for example shop.sites.example.com), and get a free subdomain when they buy hosting without a domain. Each base domain needs a wildcard DNS record pointing at your servers.', 'cielo-hosting-solution' ); ?></p>
+			</div>
+
+			<div class="skyhshoso-wizard-form-group">
+				<label for="cielohs-system-domain"><?php esc_html_e( 'Address for new hosting', 'cielo-hosting-solution' ); ?></label>
+				<select id="cielohs-system-domain" name="<?php echo esc_attr( self::OPTION ); ?>[system_domain]">
+					<option value=""><?php esc_html_e( 'Automatic', 'cielo-hosting-solution' ); ?></option>
+					<?php foreach ( self::base_domains() as $base ) : ?>
+						<option value="<?php echo esc_attr( $base ); ?>" <?php selected( self::system_domain(), $base ); ?>><?php echo esc_html( $base ); ?></option>
+					<?php endforeach; ?>
+				</select>
+				<p class="description"><?php esc_html_e( 'Hosting bought without a domain is set up right away on a random address under this base domain (for example k2x9ab.cielocloud.xyz), as Cielo 1.x did. Automatic uses the 1.x system subdomain if it is in the list above, otherwise the first base domain.', 'cielo-hosting-solution' ); ?></p>
 			</div>
 
 			<div class="skyhshoso-wizard-form-group">
@@ -288,6 +322,7 @@ final class Cielo_HS_Settings {
 			</div>
 			<?php
 			self::switch_row( 'free_subdomain', __( 'Free subdomain setup', 'cielo-hosting-solution' ), __( 'Hosting bought without a domain can be set up on one of the base domains above.', 'cielo-hosting-solution' ) );
+			self::switch_row( 'auto_setup', __( 'Set up new hosting automatically', 'cielo-hosting-solution' ), __( 'When a client buys hosting, create the cPanel account at once on a random address under "Address for new hosting", and email the login. Clients can add their own domain later. When off, clients pick an address themselves (Free subdomain setup).', 'cielo-hosting-solution' ) );
 			self::switch_row( 'external_cpanel', __( 'External cPanel accounts', 'cielo-hosting-solution' ), __( 'Clients can connect cPanel accounts hosted elsewhere and manage their WordPress sites.', 'cielo-hosting-solution' ) );
 			self::switch_row( 'account_access', __( 'cPanel password change', 'cielo-hosting-solution' ), __( 'Hosting owners can set a new cPanel password from the dashboard.', 'cielo-hosting-solution' ) );
 			self::switch_row( 'allow_ssh', __( 'Client SSH switch', 'cielo-hosting-solution' ), __( 'Hosting owners can turn SSH access on and off from their dashboard.', 'cielo-hosting-solution' ) );

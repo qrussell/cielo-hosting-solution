@@ -13,6 +13,131 @@ final class Cielo_HS_Provisioning {
 	public static function init() {
 		add_filter( 'skyhshoso_new_account_args', array( __CLASS__, 'filter_account_args' ), 10, 2 );
 		add_action( 'wp_ajax_cielohs_free_subdomain', array( __CLASS__, 'ajax_free_subdomain' ) );
+
+		// Cielo 1.x behaviour: hosting bought without a domain is set up at
+		// once on a random address. SkyHS creates the hosting record at
+		// priority 10; the account is made in the background after that.
+		add_action( 'skyhshoso_subscription_created', array( __CLASS__, 'queue_auto_setup_for_subscription' ), 20, 1 );
+		add_action( 'skyhshoso_subscription_status_updated', array( __CLASS__, 'on_status_updated' ), 20, 2 );
+		add_action( self::AUTO_HOOK, array( __CLASS__, 'run_auto_setup' ) );
+	}
+
+	const AUTO_HOOK = 'cielohs_auto_setup';
+
+	public static function on_status_updated( $subscription, $new_status ) {
+		if ( 'active' === $new_status ) {
+			self::queue_auto_setup_for_subscription( $subscription );
+		}
+	}
+
+	/**
+	 * Queue setup for the subscription's hosting records that still have no
+	 * account and no domain.
+	 */
+	public static function queue_auto_setup_for_subscription( $subscription ) {
+		if ( ! Cielo_HS_Settings::get( 'auto_setup' ) || ! is_object( $subscription ) || ! method_exists( $subscription, 'get_id' ) ) {
+			return;
+		}
+		$ids = get_posts(
+			array(
+				'post_type'      => 'skyhshoso_hosting',
+				'post_status'    => 'any',
+				'posts_per_page' => 20,
+				'fields'         => 'ids',
+				'meta_key'       => 'skyhshoso_subscription_id', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- one subscription.
+				'meta_value'     => $subscription->get_id(), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- one subscription.
+			)
+		);
+		foreach ( $ids as $hosting_id ) {
+			if ( self::needs_setup( $hosting_id ) ) {
+				self::queue_auto_setup( $hosting_id );
+			}
+		}
+	}
+
+	private static function needs_setup( $hosting_id ) {
+		return '' === (string) get_post_meta( $hosting_id, 'skyhshoso_hosting_username', true )
+			&& '' === (string) get_post_meta( $hosting_id, 'skyhshoso_hosting_domain', true )
+			&& (int) get_post_meta( $hosting_id, 'skyhshoso_server_id', true ) > 0;
+	}
+
+	private static function queue_auto_setup( $hosting_id ) {
+		$args = array( (int) $hosting_id );
+		if ( function_exists( 'as_enqueue_async_action' ) ) {
+			if ( ! function_exists( 'as_has_scheduled_action' ) || ! as_has_scheduled_action( self::AUTO_HOOK, $args ) ) {
+				as_enqueue_async_action( self::AUTO_HOOK, $args );
+			}
+		} elseif ( ! wp_next_scheduled( self::AUTO_HOOK, $args ) ) {
+			wp_schedule_single_event( time(), self::AUTO_HOOK, $args );
+		}
+	}
+
+	/**
+	 * Background job: create the cPanel account on a random address.
+	 * Waits for the subscription to be active; re-queued on activation.
+	 */
+	public static function run_auto_setup( $hosting_id ) {
+		$hosting_id = (int) $hosting_id;
+		if ( 'skyhshoso_hosting' !== get_post_type( $hosting_id ) || ! Cielo_HS_Settings::get( 'auto_setup' ) || ! self::needs_setup( $hosting_id ) ) {
+			return;
+		}
+		if ( ! self::subscription_allows_setup( $hosting_id ) ) {
+			return;
+		}
+		$base = Cielo_HS_Settings::system_domain();
+		if ( '' === $base ) {
+			self::log( 'Hosting #' . $hosting_id . ' was not set up automatically: no base domain in the Cielo settings.' );
+			return;
+		}
+		// One run at a time per plan; a lock left by a crashed run expires.
+		$lock = (int) get_post_meta( $hosting_id, '_cielohs_auto_setup_lock', true );
+		if ( $lock && time() - $lock > 10 * MINUTE_IN_SECONDS ) {
+			delete_post_meta( $hosting_id, '_cielohs_auto_setup_lock' );
+		}
+		if ( ! add_post_meta( $hosting_id, '_cielohs_auto_setup_lock', time(), true ) ) {
+			return;
+		}
+		$result = self::setup_on_address( $hosting_id, strtolower( wp_generate_password( 6, false, false ) ) . '.' . $base );
+		delete_post_meta( $hosting_id, '_cielohs_auto_setup_lock' );
+		if ( is_wp_error( $result ) ) {
+			self::log( 'Automatic setup failed for hosting #' . $hosting_id . ': ' . $result->get_error_message() );
+			return;
+		}
+		update_post_meta( $hosting_id, '_skyhshoso_system_domain', $result );
+	}
+
+	/**
+	 * Create the plan's cPanel account on $domain, as SkyHS's own "add
+	 * domain" step does, and send the provisioning email.
+	 *
+	 * @return string|WP_Error The domain.
+	 */
+	private static function setup_on_address( $hosting_id, $domain ) {
+		$server_id = (int) get_post_meta( $hosting_id, 'skyhshoso_server_id', true );
+		$api       = Cielo_HS_WHM::api_for_server( $server_id );
+		if ( is_wp_error( $api ) ) {
+			return $api;
+		}
+		$result = $api->create_whm_account( $hosting_id, $domain );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		if ( true !== $result ) {
+			return new WP_Error( 'cielohs_create_account', __( 'The server could not create the account.', 'cielo-hosting-solution' ) );
+		}
+		update_post_meta( $hosting_id, 'skyhshoso_hosting_domain', $domain );
+		update_post_meta( $hosting_id, 'skyhshoso_server_id', $server_id );
+		$username = get_post_meta( $hosting_id, 'skyhshoso_hosting_username', true );
+		if ( $username && class_exists( 'SkyHSHOSO_Emails' ) && method_exists( 'SkyHSHOSO_Emails', 'send_provisioning' ) ) {
+			SkyHSHOSO_Emails::send_provisioning( $hosting_id, $username );
+		}
+		return $domain;
+	}
+
+	private static function log( $message ) {
+		if ( class_exists( 'SkyHSHOSO_Logger' ) ) {
+			SkyHSHOSO_Logger::error( $message, array( 'source' => 'cielo_hosting_solution' ) );
+		}
 	}
 
 	/**
@@ -65,26 +190,9 @@ final class Cielo_HS_Provisioning {
 		}
 		$domain = $label . '.' . $base;
 
-		$server_id = (int) get_post_meta( $hosting_id, 'skyhshoso_server_id', true );
-		$api       = Cielo_HS_WHM::api_for_server( $server_id );
-		if ( is_wp_error( $api ) ) {
-			wp_send_json_error( array( 'message' => $api->get_error_message() ) );
-		}
-
-		$result = $api->create_whm_account( $hosting_id, $domain );
+		$result = self::setup_on_address( $hosting_id, $domain );
 		if ( is_wp_error( $result ) ) {
 			wp_send_json_error( array( 'message' => $result->get_error_message() ) );
-		}
-		if ( true !== $result ) {
-			wp_send_json_error( array( 'message' => __( 'The server could not create the account.', 'cielo-hosting-solution' ) ) );
-		}
-
-		// Same follow-up as SkyHS's own "add domain" step.
-		update_post_meta( $hosting_id, 'skyhshoso_hosting_domain', $domain );
-		update_post_meta( $hosting_id, 'skyhshoso_server_id', $server_id );
-		$username = get_post_meta( $hosting_id, 'skyhshoso_hosting_username', true );
-		if ( $username && class_exists( 'SkyHSHOSO_Emails' ) && method_exists( 'SkyHSHOSO_Emails', 'send_provisioning' ) ) {
-			SkyHSHOSO_Emails::send_provisioning( $hosting_id, $username );
 		}
 
 		wp_send_json_success(
