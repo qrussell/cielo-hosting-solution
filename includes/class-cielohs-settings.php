@@ -37,6 +37,8 @@ final class Cielo_HS_Settings {
 			'client_tab'       => 1,
 			'hide_skyhs_tab'   => 0,
 			'hosting_panel'    => 1,
+			'default_view'     => 'plan',
+			'cpanel_login'     => 1,
 			'client_install'   => 1,
 			'max_sites'        => 0,
 			'free_subdomain'   => 1,
@@ -72,7 +74,7 @@ final class Cielo_HS_Settings {
 	);
 
 	/** On/off switches, in the order the settings form shows them. */
-	const SWITCHES = array( 'client_tab', 'hide_skyhs_tab', 'hosting_panel', 'client_install', 'free_subdomain', 'external_cpanel', 'account_access', 'allow_ssh', 'fleet_billing', 'fleet_live', 'fleet_wp_sites', 'paypal_strict', 'auto_patch' );
+	const SWITCHES = array( 'client_tab', 'hide_skyhs_tab', 'hosting_panel', 'cpanel_login', 'client_install', 'free_subdomain', 'external_cpanel', 'account_access', 'allow_ssh', 'fleet_billing', 'fleet_live', 'fleet_wp_sites', 'paypal_strict', 'auto_patch' );
 
 	/** Whether SkyHS has its billed WP Sites module turned on. */
 	public static function skyhs_wp_sites_on() {
@@ -178,6 +180,8 @@ final class Cielo_HS_Settings {
 		if ( 'custom' !== $out['wp_model'] ) {
 			$out = array_merge( $out, self::MODELS[ $out['wp_model'] ] );
 		}
+		$view                = isset( $input['default_view'] ) ? sanitize_key( $input['default_view'] ) : 'plan';
+		$out['default_view'] = in_array( $view, array( 'plan', 'all' ), true ) ? $view : 'plan';
 		$out['max_sites'] = isset( $input['max_sites'] ) ? min( 999, absint( $input['max_sites'] ) ) : 0;
 		return $out;
 	}
@@ -262,8 +266,19 @@ final class Cielo_HS_Settings {
 			<h3><?php esc_html_e( 'Client dashboard', 'cielo-hosting-solution' ); ?></h3>
 			<?php
 			self::switch_row( 'client_tab', __( 'WordPress tab', 'cielo-hosting-solution' ), __( 'Adds an "All WordPress Sites" tab listing every site across the client\'s hosting accounts, connected external cPanel accounts and billed site plans, with one-click login. Needs SkyHS hooks version 2.', 'cielo-hosting-solution' ), true );
+			?>
+			<div class="skyhshoso-wizard-form-group">
+				<label for="cielohs-default-view"><?php esc_html_e( 'WordPress tab opens on', 'cielo-hosting-solution' ); ?></label>
+				<select id="cielohs-default-view" name="<?php echo esc_attr( self::OPTION ); ?>[default_view]">
+					<option value="plan" <?php selected( $o['default_view'], 'plan' ); ?>><?php esc_html_e( 'By plan: sites grouped under each hosting plan', 'cielo-hosting-solution' ); ?></option>
+					<option value="all" <?php selected( $o['default_view'], 'all' ); ?>><?php esc_html_e( 'All sites: one table of every site', 'cielo-hosting-solution' ); ?></option>
+				</select>
+				<p class="description"><?php esc_html_e( 'Clients can switch between the two views on the tab. Their browser remembers the last one they picked.', 'cielo-hosting-solution' ); ?></p>
+			</div>
+			<?php
 			self::switch_row( 'hide_skyhs_tab', __( 'Hide the SkyHS WP Sites tab', 'cielo-hosting-solution' ), __( 'Hides the SkyHS tab where clients buy and manage billed site plans. Existing billed sites still show in the WordPress tab.', 'cielo-hosting-solution' ), true );
 			self::switch_row( 'hosting_panel', __( 'WordPress panel on each hosting account', 'cielo-hosting-solution' ), __( 'Lists the WordPress sites on a hosting account below its details, with login and domain change.', 'cielo-hosting-solution' ) );
+			self::switch_row( 'cpanel_login', __( 'One-click cPanel login', 'cielo-hosting-solution' ), __( 'Adds a cPanel button to each WordPress site that opens the hosting account\'s cPanel without a password.', 'cielo-hosting-solution' ) );
 			self::switch_row( 'client_install', __( 'Clients can add WordPress sites to hosting', 'cielo-hosting-solution' ), __( 'Shows the Install WordPress form. Sites added this way are covered by the hosting plan, not billed per site.', 'cielo-hosting-solution' ), true );
 			?>
 			<div class="skyhshoso-wizard-form-group">

@@ -94,9 +94,16 @@ final class Cielo_HS_Plugin {
 			'cielohs-dashboard',
 			'cielohsDashboard',
 			array(
-				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
-				'nonce'   => wp_create_nonce( Cielo_HS_Access::CLIENT_NONCE ),
-				'i18n'    => array(
+				'ajaxUrl'     => admin_url( 'admin-ajax.php' ),
+				'nonce'       => wp_create_nonce( Cielo_HS_Access::CLIENT_NONCE ),
+				'cpanelLogin' => (bool) Cielo_HS_Settings::get( 'cpanel_login' ),
+				'i18n'        => array(
+					'wpAdmin'      => __( 'WP Admin', 'cielo-hosting-solution' ),
+					'cpanel'       => __( 'cPanel', 'cielo-hosting-solution' ),
+					'changeDomain' => __( 'Change domain', 'cielo-hosting-solution' ),
+					'site'         => __( 'Site', 'cielo-hosting-solution' ),
+					'plan'         => __( 'Hosting plan', 'cielo-hosting-solution' ),
+					'noSitesAny'   => __( 'No WordPress sites on your hosting plans yet.', 'cielo-hosting-solution' ),
 					'working'      => __( 'Working…', 'cielo-hosting-solution' ),
 					'scanning'     => __( 'Looking for WordPress sites…', 'cielo-hosting-solution' ),
 					'noSites'      => __( 'No WordPress sites found on this account yet.', 'cielo-hosting-solution' ),

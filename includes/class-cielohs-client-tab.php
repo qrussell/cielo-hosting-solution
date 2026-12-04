@@ -120,19 +120,33 @@ final class Cielo_HS_Client_Tab {
 			$base
 		);
 		$install = $plans && Cielo_HS_Settings::get( 'client_install' );
+		$view    = 'all' === Cielo_HS_Settings::get( 'default_view' ) ? 'all' : 'plan';
 		?>
-		<div class="cielohs-all-sites">
-			<div class="cielohs-toolbar cielohs-actions">
+		<div class="cielohs-all-sites" data-default-view="<?php echo esc_attr( $view ); ?>">
+			<div class="cielohs-toolbar">
+			<?php if ( $plans ) : ?>
+				<div class="cielohs-view-switch" role="group" aria-label="<?php esc_attr_e( 'Show sites', 'cielo-hosting-solution' ); ?>">
+					<button type="button" class="cielohs-view-btn" data-view="plan" aria-pressed="<?php echo 'plan' === $view ? 'true' : 'false'; ?>"><?php esc_html_e( 'By plan', 'cielo-hosting-solution' ); ?></button>
+					<button type="button" class="cielohs-view-btn" data-view="all" aria-pressed="<?php echo 'all' === $view ? 'true' : 'false'; ?>"><?php esc_html_e( 'All sites', 'cielo-hosting-solution' ); ?></button>
+				</div>
+			<?php endif; ?>
+			<div class="cielohs-actions">
 				<?php if ( $install ) : ?>
 					<button type="button" class="skyhshoso-button skyhshoso-button-primary cielohs-toggle" data-target="#cielohs-install-all"><?php esc_html_e( 'Add WordPress site', 'cielo-hosting-solution' ); ?></button>
 				<?php endif; ?>
 				<a class="skyhshoso-button skyhshoso-button-secondary" href="<?php echo esc_url( $buy_url ); ?>"><?php esc_html_e( 'Buy hosting', 'cielo-hosting-solution' ); ?></a>
 			</div>
+			</div>
 			<?php
 			Cielo_HS_Client_Sites::render_shared_install_form( $plans );
 
-			foreach ( $plans as $hosting_id => $plan ) {
-				Cielo_HS_Client_Sites::render_overview_panel( $hosting_id, $plan['label'], $manage( $hosting_id ) );
+			if ( $plans ) {
+				self::render_flat_table( 'all' !== $view );
+				echo '<div class="cielohs-by-plan"' . ( 'all' === $view ? ' hidden' : '' ) . '>';
+				foreach ( $plans as $hosting_id => $plan ) {
+					Cielo_HS_Client_Sites::render_overview_panel( $hosting_id, $plan['label'], $manage( $hosting_id ) );
+				}
+				echo '</div>';
 			}
 
 			foreach ( $waiting as $hosting_id => $plan ) {
@@ -154,6 +168,38 @@ final class Cielo_HS_Client_Tab {
 				Cielo_HS_External_CPanel::render_panel();
 			}
 			?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * The "All sites" view: one table of every site on the client's active
+	 * plans. The script fills it from the same per-plan lists the "By plan"
+	 * view loads, so switching views does not scan again.
+	 */
+	private static function render_flat_table( $hidden ) {
+		?>
+		<div class="cielohs-panel cielohs-flat"<?php echo $hidden ? ' hidden' : ''; ?>>
+			<div class="cielohs-card">
+				<div class="cielohs-card-head">
+					<h3><?php esc_html_e( 'All WordPress sites', 'cielo-hosting-solution' ); ?></h3>
+					<div class="cielohs-actions">
+						<button type="button" class="skyhshoso-button skyhshoso-button-secondary cielohs-refresh-all"><?php esc_html_e( 'Refresh', 'cielo-hosting-solution' ); ?></button>
+					</div>
+				</div>
+				<table class="cielohs-table">
+					<thead>
+						<tr>
+							<th scope="col"><?php esc_html_e( 'Site', 'cielo-hosting-solution' ); ?></th>
+							<th scope="col"><?php esc_html_e( 'Hosting plan', 'cielo-hosting-solution' ); ?></th>
+							<th scope="col"><span class="screen-reader-text"><?php esc_html_e( 'Actions', 'cielo-hosting-solution' ); ?></span></th>
+						</tr>
+					</thead>
+					<tbody></tbody>
+				</table>
+				<div class="cielohs-flat-status" aria-live="polite"><p class="cielohs-muted"><?php esc_html_e( 'Looking for WordPress sites…', 'cielo-hosting-solution' ); ?></p></div>
+				<div class="cielohs-result" aria-live="polite"></div>
+			</div>
 		</div>
 		<?php
 	}

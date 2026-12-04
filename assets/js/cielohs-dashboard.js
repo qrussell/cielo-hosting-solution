@@ -64,41 +64,145 @@
 
 	/* ---------------- hosting: WordPress sites ---------------- */
 
-	function siteRow( url, buttons ) {
-		var $row = $( '<div class="cielohs-site">' );
-		$row.append( $( '<a target="_blank" rel="noopener noreferrer">' ).attr( 'href', url ).text( url.replace( /^https?:\/\//, '' ) ) );
+	function actionButtons( url, buttons ) {
 		var $actions = $( '<div class="cielohs-actions">' );
 		buttons.forEach( function ( b ) {
 			$actions.append( $( '<button type="button" class="skyhshoso-button">' ).addClass( b.cls ).attr( 'data-url', url ).text( b.label ) );
 		} );
-		return $row.append( $actions );
+		return $actions;
+	}
+
+	function siteLink( url ) {
+		return $( '<a target="_blank" rel="noopener noreferrer">' ).attr( 'href', url ).text( url.replace( /^https?:\/\//, '' ) );
+	}
+
+	function siteRow( url, buttons ) {
+		return $( '<div class="cielohs-site cielohs-row">' ).append( siteLink( url ) ).append( actionButtons( url, buttons ) );
+	}
+
+	/* Buttons for a site on one of the client's hosting plans. */
+	function planSiteButtons() {
+		var b = [ { cls: 'skyhshoso-button-primary cielohs-wp-login', label: t.wpAdmin || 'WP Admin' } ];
+		if ( cfg.cpanelLogin ) {
+			b.push( { cls: 'skyhshoso-button-secondary cielohs-cpanel-login', label: t.cpanel || 'cPanel' } );
+		}
+		b.push( { cls: 'skyhshoso-button-secondary cielohs-change-domain', label: t.changeDomain || 'Change domain' } );
+		return b;
+	}
+
+	/* The plan's own sites list (on the WordPress tab or the plan's page). */
+	function planPanel( hostingId ) {
+		return $( '.cielohs-panel[data-hosting-id="' + hostingId + '"]' ).filter( function () {
+			return $( this ).find( '.cielohs-sites' ).length > 0;
+		} ).first();
 	}
 
 	function loadSites( $panel ) {
 		var $list = $panel.find( '.cielohs-sites' ).first();
+		$panel.data( 'cielohs-state', 'loading' );
+		renderFlat();
 		$list.empty().append( $( '<p class="cielohs-muted">' ).text( t.scanning ) );
-		post( 'cielohs_list_sites', { hosting_id: $panel.data( 'hosting-id' ) } ).done( function ( res ) {
+		post( 'cielohs_list_sites', { hosting_id: $panel.attr( 'data-hosting-id' ) } ).done( function ( res ) {
 			$list.empty();
 			if ( ! res || ! res.success ) {
+				$panel.data( { 'cielohs-state': 'error', 'cielohs-error': errorText( res ) } );
 				$list.append( $( '<p class="cielohs-result is-error">' ).text( errorText( res ) ) );
 				return;
 			}
+			$panel.data( { 'cielohs-state': 'ok', 'cielohs-sites': res.data.sites } );
 			if ( ! res.data.sites.length ) {
 				$list.append( $( '<p class="cielohs-muted">' ).text( t.noSites ) );
 				return;
 			}
 			res.data.sites.forEach( function ( s ) {
-				$list.append( siteRow( s.url, [
-					{ cls: 'skyhshoso-button-primary cielohs-wp-login', label: 'WP Admin' },
-					{ cls: 'skyhshoso-button-secondary cielohs-change-domain', label: $panel.data( 'label-change' ) || 'Change domain' }
-				] ) );
+				$list.append( siteRow( s.url, planSiteButtons() ) );
 			} );
 		} ).fail( function ( xhr ) {
+			$panel.data( { 'cielohs-state': 'error', 'cielohs-error': errorText( xhr ) } );
 			$list.empty().append( $( '<p class="cielohs-result is-error">' ).text( errorText( xhr ) ) );
+		} ).always( renderFlat );
+	}
+
+	/* "All sites" view: one table built from every plan's list. */
+	function renderFlat() {
+		var $flat = $( '.cielohs-flat' );
+		if ( ! $flat.length ) {
+			return;
+		}
+		var rows = [];
+		var errors = [];
+		var pending = 0;
+		$( '.cielohs-plan' ).each( function () {
+			var $p = $( this );
+			var state = $p.data( 'cielohs-state' );
+			var label = $p.attr( 'data-plan-label' ) || '';
+			if ( 'ok' === state ) {
+				( $p.data( 'cielohs-sites' ) || [] ).forEach( function ( s ) {
+					rows.push( { url: s.url, id: $p.attr( 'data-hosting-id' ), label: label, manage: $p.attr( 'data-manage-url' ) || '' } );
+				} );
+			} else if ( 'error' === state ) {
+				errors.push( label + ': ' + $p.data( 'cielohs-error' ) );
+			} else {
+				pending++;
+			}
+		} );
+		rows.sort( function ( a, b ) {
+			var x = a.url.replace( /^https?:\/\//, '' );
+			var y = b.url.replace( /^https?:\/\//, '' );
+			return x < y ? -1 : ( x > y ? 1 : 0 );
+		} );
+
+		var $body = $flat.find( 'tbody' ).empty();
+		rows.forEach( function ( r ) {
+			var $plan = r.manage ? $( '<a>' ).attr( 'href', r.manage ).text( r.label ) : $( '<span>' ).text( r.label );
+			$( '<tr>' ).attr( 'data-hosting-id', r.id )
+				.append( $( '<td class="cielohs-col-site">' ).attr( 'data-label', t.site || 'Site' ).append( siteLink( r.url ) ) )
+				.append( $( '<td class="cielohs-col-plan">' ).attr( 'data-label', t.plan || 'Hosting plan' ).append( $plan ) )
+				.append( $( '<td class="cielohs-col-actions">' ).append( actionButtons( r.url, planSiteButtons() ) ) )
+				.appendTo( $body );
+		} );
+		$flat.find( 'table' ).prop( 'hidden', ! rows.length );
+
+		var $status = $flat.find( '.cielohs-flat-status' ).empty();
+		if ( pending ) {
+			$status.append( $( '<p class="cielohs-muted">' ).text( t.scanning ) );
+		} else if ( ! rows.length && ! errors.length ) {
+			$status.append( $( '<p class="cielohs-muted">' ).text( t.noSitesAny || t.noSites ) );
+		}
+		errors.forEach( function ( e ) {
+			$status.append( $( '<p class="cielohs-result is-error">' ).text( e ) );
 		} );
 	}
 
+	/* "By plan" / "All sites" switch on the WordPress tab. */
+	function setView( view, remember ) {
+		var $root = $( '.cielohs-all-sites' );
+		$root.find( '.cielohs-by-plan' ).prop( 'hidden', 'plan' !== view );
+		$root.find( '.cielohs-flat' ).prop( 'hidden', 'all' !== view );
+		$root.find( '.cielohs-view-btn' ).each( function () {
+			$( this ).attr( 'aria-pressed', $( this ).data( 'view' ) === view ? 'true' : 'false' );
+		} );
+		if ( remember ) {
+			try {
+				window.localStorage.setItem( 'cielohsSitesView', view );
+			} catch ( e ) {}
+		}
+	}
+
+	$( document ).on( 'click', '.cielohs-view-btn', function () {
+		setView( String( $( this ).data( 'view' ) ), true );
+	} );
+
 	$( function () {
+		if ( $( '.cielohs-view-switch' ).length ) {
+			var saved = null;
+			try {
+				saved = window.localStorage.getItem( 'cielohsSitesView' );
+			} catch ( e ) {}
+			if ( 'plan' === saved || 'all' === saved ) {
+				setView( saved, false );
+			}
+		}
 		$( '.cielohs-panel[data-hosting-id]' ).each( function () {
 			if ( $( this ).find( '.cielohs-sites' ).length ) {
 				loadSites( $( this ) );
@@ -110,29 +214,47 @@
 		loadSites( $( this ).closest( '.cielohs-panel' ) );
 	} );
 
-	$( document ).on( 'click', '.cielohs-panel[data-hosting-id] .cielohs-wp-login', function () {
-		var $panel = $( this ).closest( '.cielohs-panel' );
-		var $out = ensureResult( $panel.find( '.cielohs-sites' ).first() );
-		runInNewTab( post( 'cielohs_wp_login', { hosting_id: $panel.data( 'hosting-id' ), site_url: $( this ).data( 'url' ) } ), $out );
+	$( document ).on( 'click', '.cielohs-refresh-all', function () {
+		$( '.cielohs-plan' ).each( function () {
+			loadSites( $( this ) );
+		} );
+	} );
+
+	/* Which plan a site button belongs to, where to show messages, and which list to reload. */
+	function siteContext( $btn ) {
+		var id = $btn.closest( '[data-hosting-id]' ).attr( 'data-hosting-id' );
+		var $flat = $btn.closest( '.cielohs-flat' );
+		var $panel = planPanel( id );
+		var $out = $flat.length ? $flat.find( '.cielohs-result' ).last() : ensureResult( $panel.find( '.cielohs-sites' ).first() );
+		return { id: id, $out: $out, $panel: $panel };
+	}
+
+	$( document ).on( 'click', '.cielohs-wp-login', function () {
+		var c = siteContext( $( this ) );
+		runInNewTab( post( 'cielohs_wp_login', { hosting_id: c.id, site_url: $( this ).data( 'url' ) } ), c.$out );
+	} );
+
+	$( document ).on( 'click', '.cielohs-cpanel-login', function () {
+		var c = siteContext( $( this ) );
+		runInNewTab( post( 'cielohs_cpanel_login', { hosting_id: c.id } ), c.$out );
 	} );
 
 	$( document ).on( 'click', '.cielohs-change-domain', function () {
 		var $btn = $( this );
-		var $panel = $btn.closest( '.cielohs-panel' );
-		var $out = ensureResult( $panel.find( '.cielohs-sites' ).first() );
+		var c = siteContext( $btn );
 		var domain = window.prompt( t.newDomain );
 		if ( ! domain ) {
 			return;
 		}
 		busy( $btn, true );
-		show( $out, true, t.working );
-		post( 'cielohs_change_domain', { hosting_id: $panel.data( 'hosting-id' ), site_url: $btn.data( 'url' ), new_domain: domain } ).done( function ( res ) {
-			show( $out, res && res.success, res && res.data ? res.data.message : t.error );
-			if ( res && res.success ) {
-				loadSites( $panel );
+		show( c.$out, true, t.working );
+		post( 'cielohs_change_domain', { hosting_id: c.id, site_url: $btn.data( 'url' ), new_domain: domain } ).done( function ( res ) {
+			show( c.$out, res && res.success, res && res.data ? res.data.message : t.error );
+			if ( res && res.success && c.$panel.length ) {
+				loadSites( c.$panel );
 			}
 		} ).fail( function ( xhr ) {
-			show( $out, false, errorText( xhr ) );
+			show( c.$out, false, errorText( xhr ) );
 		} ).always( function () {
 			busy( $btn, false );
 		} );
@@ -191,9 +313,7 @@
 			show( $out, true, text );
 			$form.find( 'input[name="admin_pass"]' ).val( '' );
 			// The WordPress tab's shared form names the plan in a field; refresh that plan's list.
-			var $target = $( '.cielohs-panel[data-hosting-id="' + data.hosting_id + '"]' ).filter( function () {
-				return $( this ).find( '.cielohs-sites' ).length > 0;
-			} ).first();
+			var $target = planPanel( data.hosting_id );
 			setTimeout( function () {
 				loadSites( $target.length ? $target : $panel );
 			}, 15000 );

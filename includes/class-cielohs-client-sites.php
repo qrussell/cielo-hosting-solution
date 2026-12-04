@@ -17,7 +17,7 @@ final class Cielo_HS_Client_Sites {
 		add_action( 'init', array( __CLASS__, 'register_post_type' ) );
 		add_action( 'skyhshoso_hosting_detail_after', array( __CLASS__, 'render_panel' ) );
 
-		foreach ( array( 'list_sites', 'wp_login', 'install_wp', 'change_domain', 'reset_password', 'ssh' ) as $action ) {
+		foreach ( array( 'list_sites', 'wp_login', 'cpanel_login', 'install_wp', 'change_domain', 'reset_password', 'ssh' ) as $action ) {
 			add_action( 'wp_ajax_cielohs_' . $action, array( __CLASS__, 'ajax_' . $action ) );
 		}
 	}
@@ -108,7 +108,7 @@ final class Cielo_HS_Client_Sites {
 	 */
 	public static function render_overview_panel( $hosting_id, $label, $manage_url = '' ) {
 		?>
-		<div class="cielohs-panel" data-hosting-id="<?php echo esc_attr( (int) $hosting_id ); ?>">
+		<div class="cielohs-panel cielohs-plan" data-hosting-id="<?php echo esc_attr( (int) $hosting_id ); ?>" data-plan-label="<?php echo esc_attr( $label ); ?>" data-manage-url="<?php echo esc_url( $manage_url ); ?>">
 			<?php self::render_sites_card( (int) $hosting_id, $label, $manage_url, 'shared' ); ?>
 		</div>
 		<?php
@@ -394,6 +394,34 @@ final class Cielo_HS_Client_Sites {
 			wp_send_json_error( array( 'message' => $url->get_error_message() ) );
 		}
 		wp_send_json_success( array( 'url' => $url ) );
+	}
+
+	/**
+	 * One-click cPanel login for the plan's account, through WHM's
+	 * create_user_session. Anyone who may manage the plan may use it, as in
+	 * SkyHS's own cPanel button.
+	 */
+	public static function ajax_cpanel_login() {
+		$hosting_id = Cielo_HS_Access::verify_client_request();
+		if ( ! Cielo_HS_Settings::get( 'cpanel_login' ) ) {
+			wp_send_json_error( array( 'message' => __( 'cPanel login is turned off on this site.', 'cielo-hosting-solution' ) ), 403 );
+		}
+		$account = self::account_or_fail( $hosting_id );
+		$res     = $account['api']->call(
+			'create_user_session',
+			array(
+				'api.version' => 1,
+				'user'        => $account['username'],
+				'service'     => 'cpaneld',
+			)
+		);
+		if ( empty( $res['data']['url'] ) ) {
+			$reason = isset( $res['metadata']['reason'] ) ? $res['metadata']['reason'] : __( 'no answer from the server', 'cielo-hosting-solution' );
+			self::log( 'cPanel login failed for hosting ' . $hosting_id . ': ' . $reason );
+			/* translators: %s: error from WHM. */
+			wp_send_json_error( array( 'message' => sprintf( __( 'Could not open cPanel: %s', 'cielo-hosting-solution' ), wp_strip_all_tags( (string) $reason ) ) ) );
+		}
+		wp_send_json_success( array( 'url' => esc_url_raw( $res['data']['url'] ) ) );
 	}
 
 	public static function ajax_install_wp() {
