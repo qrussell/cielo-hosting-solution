@@ -3,7 +3,7 @@
 # registry and creates the GitLab release. GitHub builds its own release from
 # the mirrored tag (see .github/workflows/release.yml). Neither writes to the
 # other site, and both publish bin/release-notes.sh, so the notes match.
-# See docs/RELEASING.md.
+# See RELEASING.md.
 
 stages:
   - check
@@ -46,6 +46,28 @@ test:
     - composer install --no-progress
     - composer test
     - composer lint
+
+# The showcase page (docs/index.html, served by GitHub Pages from main) must
+# show the latest released version: <html data-version> and every hard-coded
+# .js-version span equal the newest v* tag. Not run on tags: the page card for
+# a release goes in its own MR right after the tag (see RELEASING.md).
+showcase-version:
+  stage: check
+  image: alpine:3.20
+  variables:
+    GIT_DEPTH: "0"
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - apk add --no-cache git > /dev/null
+    - git fetch --tags --quiet origin
+    - PAGE=$(sed -n 's/.*<html[^>]*data-version="\([^"]*\)".*/\1/p' docs/index.html | head -1)
+    - TAG=$(git tag -l 'v[0-9]*' --sort=-v:refname | head -1); TAG=${TAG#v}
+    - echo "Page shows ${PAGE:-nothing}, latest tag is ${TAG:-none}"
+    - test -n "$PAGE" && test "$PAGE" = "$TAG"
+    - BAD=$(grep -o 'js-version">[^<]*' docs/index.html | sed 's/js-version">//' | grep -vx "$PAGE" || true)
+    - test -z "$BAD" || { echo "Hard-coded .js-version text differs from data-version - $BAD"; exit 1; }
 
 # Full WordPress Coding Standards report. Informational: allowed to fail.
 wpcs-report:

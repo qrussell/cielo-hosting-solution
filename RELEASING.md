@@ -67,3 +67,15 @@ Under **Settings → Repository → Mirroring repositories**:
 - Password: a GitHub fine-grained token for that repo with **Contents: Read and write** and **Workflows: Read and write**. Without the Workflows permission, GitHub rejects pushes that change `.github/workflows/`.
 
 On GitHub, make sure Actions are enabled for the repository (**Settings → Actions → General**). The workflows use the built-in `GITHUB_TOKEN`, so they need no secrets.
+
+## Showcase page (GitHub Pages)
+
+`docs/` is the public showcase site, served by GitHub Pages from `main` at https://cielocloudhs.cielocloud.org (`docs/CNAME`; edit it only here in GitLab, keep it one line, never delete it). Everything in `docs/` is public, so keep maintainer notes like this file out of it.
+
+After a release is tagged and its GitHub zip downloads, update the page in its own MR (not the release MR):
+
+1. Set `data-version` on `<html>` and the hard-coded `js-version` spans to the new version (with JS off, the hard-coded text shows).
+2. Add the new release card at the top of the `#changelog` timeline with the `Latest` tag and a link to its release notes; take `Latest` and `ch-latest` off the previous card.
+3. Change any requirement in the page's `REQ` object if `Requires at least`, `Tested up to`, `Requires PHP` or `CIELOHS_MIN_SKYHS` changed.
+
+The `showcase-version` CI job fails when the page's version differs from the newest `v*` tag, so the page never runs ahead of a release or lags behind one for long.

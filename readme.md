@@ -4,7 +4,7 @@ Add-on for SkyHS Hosting Solution: several WordPress sites per cPanel account, e
 
 - WordPress readme (features, changelog): [readme.txt](readme.txt)
 - Change history and release notes: [CHANGELOG.md](CHANGELOG.md)
-- How releases are built and published: [docs/RELEASING.md](docs/RELEASING.md)
+- How releases are built and published: [RELEASING.md](RELEASING.md)
 
 GitLab (`gitlab.cielocloud.dev/lab/cielo-hosting-solution`) is the main repository and mirrors `main` and version tags to GitHub. Make changes through a merge request on GitLab.
 
