@@ -26,6 +26,19 @@ abstract class Cielo_HS_CPanel_Session {
 	/** @var string First server error seen while checking files. */
 	protected $file_error = '';
 
+	/** @var string Start of the last raw cPanel answer, for the admin scan report. */
+	protected $last_raw = '';
+
+	/**
+	 * Domains from the server's own records, for when the cPanel account
+	 * will not answer. Only accounts on our WHM servers have this.
+	 *
+	 * @return array[] Same shape as domains().
+	 */
+	protected function domains_from_server() {
+		return array();
+	}
+
 	/** @var string cPanel user name. */
 	protected $user;
 
@@ -99,8 +112,15 @@ abstract class Cielo_HS_CPanel_Session {
 			return $res;
 		}
 		if ( ! $res['status'] || ! is_array( $res['data'] ) ) {
+			$this->notes[] = 'DomainInfo did not answer: ' . ( $res['errors'] ? implode( ' ', $res['errors'] ) : $this->last_raw );
 			// Some cPanel feature lists block DomainInfo; the older API 2 calls still work there.
 			$fallback = $this->domains_from_api2();
+			if ( ! $fallback ) {
+				$this->notes[] = 'API 2 domain lists did not answer: ' . $this->last_raw;
+				// Last resort: WHM's own list of the account's domains.
+				$fallback = $this->domains_from_server();
+				$this->notes[] = sprintf( 'WHM domain list: %d domains', count( $fallback ) );
+			}
 			if ( $fallback ) {
 				$this->domains = $fallback;
 				return $this->domains;
@@ -481,7 +501,8 @@ final class Cielo_HS_CPanel_Via_WHM extends Cielo_HS_CPanel_Session {
 	}
 
 	public function uapi( $module, $function, array $params = array() ) {
-		$raw = $this->api->cpanel_uapi_call_v3_raw( $this->user, $module, $function, $params );
+		$raw            = $this->api->cpanel_uapi_call_v3_raw( $this->user, $module, $function, $params );
+		$this->last_raw = substr( (string) wp_json_encode( $raw ), 0, 300 );
 		if ( false === $raw ) {
 			$error = method_exists( $this->api, 'get_last_error' ) ? $this->api->get_last_error() : '';
 			return new WP_Error( 'cielohs_whm', $error ? $error : __( 'Could not reach the server.', 'cielo-hosting-solution' ) );
@@ -490,7 +511,8 @@ final class Cielo_HS_CPanel_Via_WHM extends Cielo_HS_CPanel_Session {
 	}
 
 	public function api2( $module, $function, array $params = array() ) {
-		$raw = $this->api->cpanel_api_v2_raw( $this->user, $module, $function, $params );
+		$raw            = $this->api->cpanel_api_v2_raw( $this->user, $module, $function, $params );
+		$this->last_raw = substr( (string) wp_json_encode( $raw ), 0, 300 );
 		if ( ! is_array( $raw ) ) {
 			return new WP_Error( 'cielohs_whm', __( 'Could not reach the server.', 'cielo-hosting-solution' ) );
 		}
@@ -499,6 +521,38 @@ final class Cielo_HS_CPanel_Via_WHM extends Cielo_HS_CPanel_Session {
 
 	public function server_ip() {
 		return $this->ip;
+	}
+
+	/**
+	 * WHM API 1 get_domain_info: every domain on the server with its owner
+	 * and document root. Needs only the WHM token, not the cPanel account.
+	 */
+	protected function domains_from_server() {
+		$res = $this->api->call( 'get_domain_info', array( 'api.version' => 1 ) );
+		if ( ! is_array( $res ) || empty( $res['data']['domains'] ) || ! is_array( $res['data']['domains'] ) ) {
+			$this->notes[] = 'WHM get_domain_info: ' . ( isset( $res['metadata']['reason'] ) ? (string) $res['metadata']['reason'] : substr( (string) wp_json_encode( $res ), 0, 300 ) );
+			return array();
+		}
+		$order = array( 'main' => 0, 'addon' => 1, 'sub' => 2 );
+		$out   = array();
+		foreach ( $res['data']['domains'] as $entry ) {
+			$type = isset( $entry['domain_type'] ) ? (string) $entry['domain_type'] : '';
+			if ( empty( $entry['domain'] ) || ! isset( $entry['user'] ) || (string) $entry['user'] !== $this->user || ! isset( $order[ $type ] ) ) {
+				continue;
+			}
+			$out[] = array(
+				'domain'  => strtolower( (string) $entry['domain'] ),
+				'docroot' => $this->relative_to_home( isset( $entry['docroot'] ) ? $entry['docroot'] : '' ),
+				'type'    => $type,
+			);
+		}
+		usort(
+			$out,
+			function ( $a, $b ) use ( $order ) {
+				return $order[ $a['type'] ] - $order[ $b['type'] ];
+			}
+		);
+		return $out;
 	}
 }
 

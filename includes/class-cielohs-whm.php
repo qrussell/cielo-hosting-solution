@@ -70,12 +70,76 @@ final class Cielo_HS_WHM {
 		if ( is_wp_error( $api ) ) {
 			return $api;
 		}
+		$username = self::check_account( $hosting_id, $api, $username );
+		if ( is_wp_error( $username ) ) {
+			return $username;
+		}
 		return array(
 			'api'       => $api,
 			'server_id' => $server_id,
 			'username'  => $username,
 			'domain'    => (string) get_post_meta( $hosting_id, 'skyhshoso_hosting_domain', true ),
 			'session'   => new Cielo_HS_CPanel_Via_WHM( $api, $username, self::server_ip( $server_id ) ),
+		);
+	}
+
+	/**
+	 * Make sure the plan's cPanel account exists on the server. Cielo 1.x
+	 * saved a username before the account was made, so plans can name an
+	 * account that was never created or was made under another name. When
+	 * the plan's domain belongs to exactly one other account, the plan is
+	 * re-linked to it.
+	 *
+	 * @return string|WP_Error The username to use.
+	 */
+	private static function check_account( $hosting_id, $api, $username ) {
+		$key = 'cielohs_acct_' . $hosting_id . '_' . md5( $username );
+		if ( get_transient( $key ) ) {
+			return $username;
+		}
+		$res = $api->call(
+			'accountsummary',
+			array(
+				'api.version' => 1,
+				'user'        => $username,
+			)
+		);
+		if ( ! empty( $res['metadata']['result'] ) && ! empty( $res['data']['acct'][0]['user'] ) ) {
+			set_transient( $key, 1, HOUR_IN_SECONDS );
+			return $username;
+		}
+		if ( ! is_array( $res ) ) {
+			return $username; // Server unreachable: let the real call report it.
+		}
+		$domain = Cielo_HS_Access::clean_domain( (string) get_post_meta( $hosting_id, 'skyhshoso_hosting_domain', true ) );
+		if ( $domain ) {
+			$by_domain = $api->call(
+				'accountsummary',
+				array(
+					'api.version' => 1,
+					'domain'      => $domain,
+				)
+			);
+			$found = ! empty( $by_domain['metadata']['result'] ) && isset( $by_domain['data']['acct'] ) ? (array) $by_domain['data']['acct'] : array();
+			if ( 1 === count( $found ) && ! empty( $found[0]['user'] ) ) {
+				$real = (string) $found[0]['user'];
+				update_post_meta( $hosting_id, 'skyhshoso_hosting_username', $real );
+				update_post_meta( $hosting_id, '_cielohs_previous_username', $username );
+				if ( class_exists( 'SkyHSHOSO_Logger' ) ) {
+					SkyHSHOSO_Logger::error( 'Hosting #' . $hosting_id . ' named cPanel account ' . $username . ', which does not exist; re-linked to ' . $real . ', which owns ' . $domain . '.', array( 'source' => 'cielo_hosting_solution' ) );
+				}
+				set_transient( 'cielohs_acct_' . $hosting_id . '_' . md5( $real ), 1, HOUR_IN_SECONDS );
+				return $real;
+			}
+		}
+		return new WP_Error(
+			'cielohs_no_account',
+			sprintf(
+				/* translators: 1: cPanel username, 2: domain. */
+				__( 'The cPanel account "%1$s" for this plan does not exist on the server%2$s. An administrator needs to create it, or link the plan to the right account in the hosting settings.', 'cielo-hosting-solution' ),
+				$username,
+				$domain ? sprintf( /* translators: %s: domain. */ __( ', and no account there uses %s', 'cielo-hosting-solution' ), $domain ) : ''
+			)
 		);
 	}
 
