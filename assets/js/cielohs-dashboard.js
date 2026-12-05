@@ -97,6 +97,16 @@
 		} ).first();
 	}
 
+	/* Admins get the scan report under the list. */
+	function scanNotes( $list, data ) {
+		if ( ! data || ! data.notes || ! data.notes.length ) {
+			return;
+		}
+		var $d = $( '<details class="cielohs-scan-notes">' ).append( $( '<summary>' ).text( t.scanDetails || 'Scan details (admins only)' ) );
+		$d.append( $( '<pre>' ).text( data.notes.join( '\n' ) ) );
+		$list.append( $d );
+	}
+
 	function loadSites( $panel ) {
 		var $list = $panel.find( '.cielohs-sites' ).first();
 		$panel.data( 'cielohs-state', 'loading' );
@@ -107,16 +117,17 @@
 			if ( ! res || ! res.success ) {
 				$panel.data( { 'cielohs-state': 'error', 'cielohs-error': errorText( res ) } );
 				$list.append( $( '<p class="cielohs-result is-error">' ).text( errorText( res ) ) );
+				scanNotes( $list, res && res.data );
 				return;
 			}
 			$panel.data( { 'cielohs-state': 'ok', 'cielohs-sites': res.data.sites } );
 			if ( ! res.data.sites.length ) {
 				$list.append( $( '<p class="cielohs-muted">' ).text( t.noSites ) );
-				return;
 			}
 			res.data.sites.forEach( function ( s ) {
 				$list.append( siteRow( s.url, planSiteButtons() ) );
 			} );
+			scanNotes( $list, res.data );
 		} ).fail( function ( xhr ) {
 			$panel.data( { 'cielohs-state': 'error', 'cielohs-error': errorText( xhr ) } );
 			$list.empty().append( $( '<p class="cielohs-result is-error">' ).text( errorText( xhr ) ) );
