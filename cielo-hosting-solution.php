@@ -3,7 +3,7 @@
  * Plugin Name: Cielo Hosting Solution
  * Plugin URI: https://github.com/qrussell/cielo-hosting-solution
  * Description: Add-on for SkyHS: manage several WordPress sites per cPanel account, connect external cPanel accounts, a WordPress fleet view for admins, and PayPal-friendly hosting checkout.
- * Version: 2.0.3
+ * Version: 2.0.4
  * Author: cielocloud plugins
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -17,7 +17,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CIELOHS_VERSION', '2.0.3' );
+define( 'CIELOHS_VERSION', '2.0.4' );
 define( 'CIELOHS_FILE', __FILE__ );
 define( 'CIELOHS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'CIELOHS_URL', plugin_dir_url( __FILE__ ) );

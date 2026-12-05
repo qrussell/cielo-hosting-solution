@@ -5,7 +5,7 @@ Requires at least: 6.5
 Tested up to: 6.9
 Requires PHP: 7.4
 Requires Plugins: skyhs-hosting-solution
-Stable tag: 2.0.3
+Stable tag: 2.0.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,11 @@ Choose how clients get WordPress sites under SkyHS > Settings > Cielo: included 
 Requires SkyHS Hosting Solution 1.0.8 or later with the Cielo hooks (hooks version 2). On activation Cielo adds them to an installed stock SkyHS 1.0.8 itself (with a backup and an Undo button), or you can install the patched SkyHS build from the Cielo releases.
 
 == Changelog ==
+
+= 2.0.4 =
+* Fix: WordPress sites on hosting plans are found reliably; sites added from a plan always show; admins see scan details.
+* Fix: the Install WordPress form is laid out in clear steps with aligned options.
+* Change: hosting bought without a domain is set up automatically on a random address, as in Cielo 1.x (can be turned off).
 
 = 2.0.3 =
 * Change: the WordPress tab switches between By plan and All sites (one table of every site); admins pick the default view.
