@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.0.4 (2026-12-05)
+
+WordPress sites found reliably on each plan, a clearer install form, and automatic setup of new hosting on a random address.
+
+### Fixes
+- **WordPress sites on plans are found again.** Sites added from a plan (and those moved from 1.x) always show for it. The scan no longer mistakes a server error for "no WordPress": it reads every answer format WHM uses, adds addon and subdomains when the server lists only the main domain, and always checks wp/, blog/ and wordpress/.
+- **Scan details for admins.** Under each plan's site list, admins see what the scan checked and any server error.
+- **Install WordPress form tidied.** Numbered steps (plan, web address, site details, options), address choices as cards, and radio buttons that stay aligned whatever the theme does to inputs.
+
+### Changes
+- **New hosting is set up automatically, as in Cielo 1.x.** Hosting bought without a domain gets its cPanel account straight away on a random address (for example k2x9ab.cielocloud.xyz) and the login email goes out. New settings: "Set up new hosting automatically" and "Address for new hosting" (defaults to the 1.x system subdomain).
+
 ## 2.0.3 (2026-12-04)
 
 Switch the WordPress tab between "By plan" and "All sites", with cPanel login on every site.
