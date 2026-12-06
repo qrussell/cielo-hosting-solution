@@ -70,7 +70,7 @@ On GitHub, make sure Actions are enabled for the repository (**Settings → Acti
 
 ## Showcase page (GitHub Pages)
 
-`docs/` is the public showcase site, served by GitHub Pages from `main` at https://cielocloudhs.cielocloud.org (`docs/CNAME`; edit it only here in GitLab, keep it one line, never delete it). Everything in `docs/` is public, so keep maintainer notes like this file out of it.
+`docs/` is the public showcase site, served by GitHub Pages from `main` at https://cielohs.cielocloud.org (`docs/CNAME`; edit it only here in GitLab, keep it one line, never delete it). Everything in `docs/` is public, so keep maintainer notes like this file out of it.
 
 After a release is tagged and its GitHub zip downloads, update the page in its own MR (not the release MR):
 
