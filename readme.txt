@@ -5,7 +5,7 @@ Requires at least: 6.5
 Tested up to: 6.9
 Requires PHP: 7.4
 Requires Plugins: skyhs-hosting-solution
-Stable tag: 2.0.4
+Stable tag: 2.0.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,10 @@ Choose how clients get WordPress sites under SkyHS > Settings > Cielo: included 
 Requires SkyHS Hosting Solution 1.0.8 or later with the Cielo hooks (hooks version 2). On activation Cielo adds them to an installed stock SkyHS 1.0.8 itself (with a backup and an Undo button), or you can install the patched SkyHS build from the Cielo releases.
 
 == Changelog ==
+
+= 2.0.5 =
+* Fix: plans linked to a cPanel account that doesn't exist are re-linked to the account that owns their domain, or the error names the missing account.
+* Fix: an account's domains are read from WHM when cPanel won't list them.
 
 = 2.0.4 =
 * Fix: WordPress sites on hosting plans are found reliably; sites added from a plan always show; admins see scan details.

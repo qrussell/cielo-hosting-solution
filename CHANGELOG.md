@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.5 (2026-12-07)
+
+Plans whose cPanel account is missing on the server are fixed or explained.
+
+### Fixes
+- **Plans linked to a cPanel account that doesn't exist.** Cielo 1.x saved a username before the account was created, so some plans named an account the server never had ("Could not read the account domains", "Could not open cPanel"). Cielo now checks the account with WHM; when exactly one account owns the plan's domain, the plan is re-linked to it (the old name is kept and logged). Otherwise the error names the missing account.
+- **Reading an account's domains** falls back to WHM's own domain list when the cPanel account won't answer, and the admin scan details show the server's raw answers.
+
 ## 2.0.4 (2026-12-05)
 
 WordPress sites found reliably on each plan, a clearer install form, and automatic setup of new hosting on a random address.
