@@ -1,6 +1,6 @@
 {
     "name": "qrussell/cielo-hosting-solution",
-    "description": "WooCommerce hosting, domain and subscription plugin with WHM/cPanel provisioning.",
+    "description": "Add-on for SkyHS Hosting Solution: WordPress site management on WHM/cPanel hosting.",
     "type": "wordpress-plugin",
     "license": "GPL-2.0-or-later",
     "require": {
