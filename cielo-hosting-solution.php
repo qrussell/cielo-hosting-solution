@@ -4,7 +4,7 @@
  * Plugin URI: https://cielohs.cielocloud.org/
  * Description: Add-on for SkyHS: manage several WordPress sites per cPanel account, connect external cPanel accounts, a WordPress fleet view for admins, and PayPal-friendly hosting checkout.
  * Version: 2.0.7
- * Author: CieloCloud Plugins
+ * Author: Cielo Cloud Plugins
  * Author URI: https://cielocloud.org/
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
