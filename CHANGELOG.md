@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.0.7 (2026-12-09)
+
+Fix hosting plans whose cPanel account was never created, with one click.
+
+### New
+- **Create a plan's missing cPanel account.** Some plans set up by Cielo 1.x name a cPanel account and address that were never created on the server, so the WordPress tab shows "The cPanel account … does not exist". Admins now see a **Create the cPanel account** button under that message, in both the By plan and All sites views. It checks with WHM that the account really is missing, creates it on the plan's own address, emails the login to the plan owner and reloads the plan's sites. Clients never see the button.
+
+### Changes
+- **Plugin details.** The author is now **CieloCloud Plugins** with a link to [cielocloud.org](https://cielocloud.org/), and the plugin's home page link goes to the showcase site, [cielohs.cielocloud.org](https://cielohs.cielocloud.org/).
+- **Tested up to WordPress 7.2.**
+
+### Under the hood
+- Release tags with a suffix (for example v2.1.0-beta.1) are published as GitHub pre-releases, so sites on a stable version are never offered a preview.
+
 ## 2.0.6 (2026-12-09)
 
 A fuller plugin details page and an author link.
