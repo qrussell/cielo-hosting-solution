@@ -5,7 +5,7 @@ Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
 Requires Plugins: skyhs-hosting-solution
-Stable tag: 2.0.7
+Stable tag: 2.0.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -82,6 +82,9 @@ Yes. Every client panel, button and admin tab has its own switch under SkyHS > S
 WHM/cPanel. HestiaCP and WordOps are on the roadmap.
 
 == Changelog ==
+
+= 2.0.8 =
+* Change: author name is Cielo Cloud Plugins, as on cielocloud.org.
 
 = 2.0.7 =
 * New: admins can create a hosting plan's missing cPanel account with one click from the WordPress tab.
