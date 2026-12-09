@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-version="2.0.5">
+<html lang="en" data-version="2.0.6">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -315,7 +315,7 @@ section{scroll-margin-top:80px}
   <a class="brand" href="#top" aria-label="Cielo Hosting Solution, back to top">
     <svg aria-hidden="true"><use href="#ch-mark"/></svg>
     <span class="ch-brand-name">Cielo</span>
-    <span class="ch-brand-ver">v<span class="js-version">2.0.5</span></span>
+    <span class="ch-brand-ver">v<span class="js-version">2.0.6</span></span>
   </a>
   <nav id="site-nav" aria-label="Sections">
     <a href="#compatibility">Compatibility</a>
@@ -358,7 +358,7 @@ section{scroll-margin-top:80px}
   <svg class="ch-cloud ch-cloud-b" aria-hidden="true"><use href="#ch-cloud-s"/></svg>
   <div class="ch-wrap ch-hero-grid">
     <div>
-      <a class="ch-pill" href="#changelog"><b>v<span class="js-version">2.0.5</span></b> Missing cPanel accounts fixed</a>
+      <a class="ch-pill" href="#changelog"><b>v<span class="js-version">2.0.6</span></b> Clearer plugin details page</a>
       <h1 id="ch-h1">Cielo Hosting Solution</h1>
       <p class="ch-tagline">WordPress sites for every hosting plan you sell. An add-on for SkyHS that lets your clients install and run WordPress on their WHM/cPanel accounts, and shows you every site on every server.</p>
       <div class="ch-hero-cta">
@@ -701,7 +701,15 @@ section{scroll-margin-top:80px}
     <h2 id="ch-log-h">Recent releases</h2>
     <ol class="ch-timeline">
       <li class="ch-rel ch-latest ch-card ch-reveal">
-        <div class="ch-rel-h"><h3>v<span class="js-version">2.0.5</span></h3><span class="ch-tag">Latest</span><time datetime="2026-12-07">7 December 2026</time></div>
+        <div class="ch-rel-h"><h3>v<span class="js-version">2.0.6</span></h3><span class="ch-tag">Latest</span><time datetime="2026-12-09">9 December 2026</time></div>
+        <ul>
+          <li>The plugin's View details window explains what the add-on does, with requirements, installation steps and a FAQ.</li>
+          <li>The author name on the Plugins screen links to this site.</li>
+        </ul>
+        <a href="https://github.com/qrussell/cielo-hosting-solution/releases/tag/v2.0.6" target="_top">Release notes for 2.0.6</a>
+      </li>
+      <li class="ch-rel ch-card ch-reveal">
+        <div class="ch-rel-h"><h3>v2.0.5</h3><time datetime="2026-12-07">7 December 2026</time></div>
         <ul>
           <li>Plans linked to a cPanel account that doesn't exist are re-linked to the account that owns their domain, or the error names the missing account.</li>
           <li>An account's domains are read from WHM when cPanel won't list them.</li>
@@ -774,7 +782,7 @@ section{scroll-margin-top:80px}
     <div class="ch-final ch-reveal">
       <svg width="64" height="64" aria-hidden="true" style="margin-bottom:12px"><use href="#ch-mark"/></svg>
       <h2 id="ch-dl-h">Give every plan a WordPress home</h2>
-      <p class="ch-muted">Cielo Hosting Solution <span class="js-version">2.0.5</span> · free and open source under GPLv2</p>
+      <p class="ch-muted">Cielo Hosting Solution <span class="js-version">2.0.6</span> · free and open source under GPLv2</p>
       <div class="ch-hero-cta">
         <a class="ch-btn ch-btn-primary" href="https://github.com/qrussell/cielo-hosting-solution/releases/latest" target="_top">Download the latest release</a>
         <a class="ch-btn ch-btn-ghost" href="https://github.com/qrussell/cielo-hosting-solution" target="_top">View on GitHub</a>
@@ -810,7 +818,7 @@ Object.keys(links).forEach(function(id){var s=document.getElementById(id);if(s)i
   'use strict';
   var d=document,root=d.documentElement;
   /* One place for the version and requirements (from cielo-hosting-solution.php and readme.txt). */
-  var VERSION=root.getAttribute('data-version')||'2.0.5';
+  var VERSION=root.getAttribute('data-version')||'2.0.6';
   var REQ={wp:'6.5',tested:'6.9',php:'7.4',skyhs:'1.0.8',hooks:'2'};
   function fill(sel,val){d.querySelectorAll(sel).forEach(function(el){el.textContent=val})}
   fill('.js-version',VERSION);
