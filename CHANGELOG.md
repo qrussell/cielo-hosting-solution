@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.6 (2026-12-09)
+
+A fuller plugin details page and an author link.
+
+### Changes
+- **View details explains the add-on.** The plugin's View details window now describes what Cielo does for clients and admins, how it works with SkyHS, requirements, installation steps and a short FAQ.
+- **Author link.** "cielocloud plugins" on the Plugins screen links to the showcase site, cielohs.cielocloud.org.
+
 ## 2.0.5 (2026-12-07)
 
 Plans whose cPanel account is missing on the server are fixed or explained.
