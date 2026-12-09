@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.8 (2026-12-09)
+
+The plugin's author name now matches the website.
+
+### Changes
+- **Author name.** The Plugins screen and the View details window show the author as **Cielo Cloud Plugins** (two words, as on [cielocloud.org](https://cielocloud.org/)). The author link still goes to cielocloud.org and the plugin's home page link to [cielohs.cielocloud.org](https://cielohs.cielocloud.org/).
+
 ## 2.0.7 (2026-12-09)
 
 Fix hosting plans whose cPanel account was never created, with one click.
