@@ -9,24 +9,77 @@ Stable tag: 2.0.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-WordPress site management for SkyHS Hosting Solution on WHM/cPanel servers.
+WordPress site management for SkyHS Hosting Solution: every client site across every hosting plan, in one place.
 
 == Description ==
 
-An add-on for SkyHS Hosting Solution. It adds to the SkyHS client dashboard and admin:
+Cielo Hosting Solution is an add-on for SkyHS Hosting Solution. SkyHS sells and provisions cPanel hosting from WooCommerce. Cielo adds what hosting clients and admins need to run WordPress sites on that hosting, without leaving your site.
 
-* Free subdomain setup on a configured base domain.
-* Install WordPress with WP Toolkit or Installatron, log in to it with one click, and change its domain.
-* Reset the cPanel password and, if allowed, turn on SSH.
-* Link external cPanel accounts and manage their WordPress sites.
-* A "WordPress Fleet" admin page listing WordPress installs on every WHM server with their billing, with an optional tab for managing billed WordPress site records.
-* A strict PayPal cart mode where hosting plans are checked out on their own.
+Showcase and screenshots: [cielohs.cielocloud.org](https://cielohs.cielocloud.org/)
 
-* An "All WordPress Sites" client tab across every hosting account.
+= For your clients =
 
-Choose how clients get WordPress sites under SkyHS > Settings > Cielo: included with hosting, billed per site (SkyHS site plans), or both. Every client panel and admin tab can be turned on or off.
+* **One WordPress tab for every site.** Switch between **By plan** (sites grouped under each hosting plan) and **All sites** (one table of every site with its plan). Plans that aren't set up yet, billed WordPress site plans and connected external cPanel accounts show on the same tab.
+* **One-click logins.** Every site has **WP Admin** (logs straight into the site's dashboard) and **cPanel** (opens the plan's cPanel without a password) buttons.
+* **Add WordPress sites to a plan.** A step-by-step form installs WordPress with WP Toolkit or Installatron on a free address under your domains, the client's own domain, or the plan's main domain. Optional WP Toolkit plugin sets give new sites a starter kit. You can cap how many sites each plan holds.
+* **Change a site's domain.** Moves a site to a new domain and updates its WordPress addresses.
+* **Hosting without a domain is set up straight away** on a random address (for example k2x9ab.yourdomain.com), and the login email goes out. Clients can add their own domain later.
+* **Account access.** Hosting owners can reset their cPanel password and, if you allow it, turn SSH on or off.
+* **External cPanel accounts.** Clients can connect cPanel accounts hosted elsewhere with an API token and manage the WordPress sites there too.
+* **Shared access.** People the owner invites through SkyHS see and manage the same plans.
 
-Requires SkyHS Hosting Solution 1.0.8 or later with the Cielo hooks (hooks version 2). On activation Cielo adds them to an installed stock SkyHS 1.0.8 itself (with a backup and an Undo button), or you can install the patched SkyHS build from the Cielo releases.
+= For admins =
+
+* **WordPress Fleet page:** every WordPress install on every WHM server, grouped by cPanel account, with the subscription that pays for it, plus an optional tab for SkyHS billed site plans. Each tab can be turned off.
+* **Choose your model** under SkyHS > Settings > Cielo: sites included with hosting, billed per site (SkyHS site plans), or both. Every client panel and admin tab has its own switch.
+* **Scan details:** under each plan's site list, admins see which domains and folders were checked and any server error, so a missing site is easy to explain.
+* **Self-healing plans:** if a plan names a cPanel account that doesn't exist, Cielo re-links it to the account that owns the plan's domain, or says exactly what's missing.
+* **PayPal-friendly checkout:** an optional strict cart mode checks out one hosting subscription at a time, for PayPal accounts without Reference Transactions.
+* **Upgrades from Cielo 1.x** keep your settings, external cPanel accounts and client site records.
+
+= How it works with SkyHS =
+
+Cielo runs on top of an unmodified SkyHS. It needs a few small hooks in SkyHS (Cielo hooks version 2). When Cielo is activated it adds them to the installed SkyHS itself, keeps a backup with an Undo button, and puts them back after SkyHS updates. You can also install the patched SkyHS build from the Cielo releases. Nothing in SkyHS's own data changes.
+
+= Requirements =
+
+* WordPress 6.5 or later and PHP 7.4 or later.
+* SkyHS Hosting Solution 1.0.8 or later, with WooCommerce.
+* One or more WHM/cPanel servers added in SkyHS, with a WHM API token.
+* For one-click WordPress installs: WP Toolkit or Installatron on the server.
+* For free addresses: a base domain with a wildcard DNS record pointing at your servers.
+
+== Installation ==
+
+1. Install and set up SkyHS Hosting Solution, with at least one WHM server.
+2. Download `cielo-hosting-solution.zip` from the [latest release](https://github.com/qrussell/cielo-hosting-solution/releases/latest) and upload it under Plugins > Add New > Upload Plugin.
+3. Activate Cielo Hosting Solution. If SkyHS doesn't have the Cielo hooks yet, Cielo adds them and shows a notice (you can undo it from the Cielo settings).
+4. Go to SkyHS > Settings > Cielo. Add your base domains, pick the WordPress sites model, choose the installers clients may use, and turn panels on or off.
+5. Open the client dashboard as a client: the new **WordPress** tab sits next to **Hosting**.
+
+Updates arrive in the normal WordPress Updates screen from the GitHub releases.
+
+== Frequently Asked Questions ==
+
+= Does Cielo change SkyHS? =
+
+Only by adding small hook points to SkyHS's files, which Cielo backs up first and can undo. It doesn't change SkyHS's settings or data.
+
+= A client's site doesn't show in the WordPress tab. Why? =
+
+Open the WordPress tab as an admin and expand **Scan details** under that plan. It lists the cPanel account, the domains and folders checked, what WP Toolkit returned and any server error.
+
+= Are sites added from a plan billed separately? =
+
+No. Sites added to a hosting plan are covered by that plan. To sell sites one by one, use SkyHS's WordPress site plans and pick "Billed per site" or "Both" in the Cielo settings.
+
+= Can I turn features off? =
+
+Yes. Every client panel, button and admin tab has its own switch under SkyHS > Settings > Cielo.
+
+= Which control panels are supported? =
+
+WHM/cPanel. HestiaCP and WordOps are on the roadmap.
 
 == Changelog ==
 
