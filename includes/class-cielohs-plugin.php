@@ -103,6 +103,8 @@ final class Cielo_HS_Plugin {
 					'changeDomain' => __( 'Change domain', 'cielo-hosting-solution' ),
 					'site'         => __( 'Site', 'cielo-hosting-solution' ),
 					'plan'         => __( 'Hosting plan', 'cielo-hosting-solution' ),
+					'createAccount' => __( 'Create the cPanel account', 'cielo-hosting-solution' ),
+					'confirmCreate' => __( 'Create the cPanel account for this plan now? The plan owner gets the login by email.', 'cielo-hosting-solution' ),
 					'scanDetails'  => __( 'Scan details (admins only)', 'cielo-hosting-solution' ),
 					'noSitesAny'   => __( 'No WordPress sites on your hosting plans yet.', 'cielo-hosting-solution' ),
 					'working'      => __( 'Working…', 'cielo-hosting-solution' ),

@@ -380,7 +380,11 @@ final class Cielo_HS_Client_Sites {
 		}
 		$account = Cielo_HS_WHM::for_hosting( $hosting_id );
 		if ( is_wp_error( $account ) ) {
-			wp_send_json_error( array( 'message' => $account->get_error_message() ) );
+			$out = array( 'message' => $account->get_error_message() );
+			if ( 'cielohs_no_account' === $account->get_error_code() && current_user_can( 'manage_options' ) ) {
+				$out['can_create'] = true; // Admins get a "Create the cPanel account" button.
+			}
+			wp_send_json_error( $out );
 		}
 		return $account;
 	}

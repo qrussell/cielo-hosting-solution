@@ -115,12 +115,16 @@
 		post( 'cielohs_list_sites', { hosting_id: $panel.attr( 'data-hosting-id' ) } ).done( function ( res ) {
 			$list.empty();
 			if ( ! res || ! res.success ) {
-				$panel.data( { 'cielohs-state': 'error', 'cielohs-error': errorText( res ) } );
+				var canCreate = !! ( res && res.data && res.data.can_create );
+				$panel.data( { 'cielohs-state': 'error', 'cielohs-error': errorText( res ), 'cielohs-can-create': canCreate } );
 				$list.append( $( '<p class="cielohs-result is-error">' ).text( errorText( res ) ) );
+				if ( canCreate ) {
+					$list.append( createButton( $panel.attr( 'data-hosting-id' ) ) );
+				}
 				scanNotes( $list, res && res.data );
 				return;
 			}
-			$panel.data( { 'cielohs-state': 'ok', 'cielohs-sites': res.data.sites } );
+			$panel.data( { 'cielohs-state': 'ok', 'cielohs-sites': res.data.sites, 'cielohs-can-create': false } );
 			if ( ! res.data.sites.length ) {
 				$list.append( $( '<p class="cielohs-muted">' ).text( t.noSites ) );
 			}
@@ -133,6 +137,40 @@
 			$list.empty().append( $( '<p class="cielohs-result is-error">' ).text( errorText( xhr ) ) );
 		} ).always( renderFlat );
 	}
+
+	/* Admin fix for a plan whose cPanel account was never created. */
+	function createButton( hostingId ) {
+		return $( '<p class="cielohs-actions">' ).append(
+			$( '<button type="button" class="skyhshoso-button skyhshoso-button-primary cielohs-create-account">' )
+				.attr( 'data-plan', hostingId ).text( t.createAccount || 'Create the cPanel account' )
+		);
+	}
+
+	$( document ).on( 'click', '.cielohs-create-account', function () {
+		var $btn = $( this );
+		var id = String( $btn.data( 'plan' ) );
+		if ( ! window.confirm( t.confirmCreate || 'Create the cPanel account for this plan now? The plan owner gets the login by email.' ) ) {
+			return;
+		}
+		var $out = $( '<p class="cielohs-result" aria-live="polite">' ).insertAfter( $btn.parent() );
+		busy( $btn, true );
+		show( $out, true, t.working );
+		post( 'cielohs_create_account', { hosting_id: id } ).done( function ( res ) {
+			show( $out, res && res.success, res && res.data ? res.data.message : t.error );
+			if ( res && res.success ) {
+				var $panel = planPanel( id );
+				setTimeout( function () {
+					if ( $panel.length ) {
+						loadSites( $panel );
+					}
+				}, 2000 );
+			}
+		} ).fail( function ( xhr ) {
+			show( $out, false, errorText( xhr ) );
+		} ).always( function () {
+			busy( $btn, false );
+		} );
+	} );
 
 	/* "All sites" view: one table built from every plan's list. */
 	function renderFlat() {
@@ -152,7 +190,7 @@
 					rows.push( { url: s.url, id: $p.attr( 'data-hosting-id' ), label: label, manage: $p.attr( 'data-manage-url' ) || '' } );
 				} );
 			} else if ( 'error' === state ) {
-				errors.push( label + ': ' + $p.data( 'cielohs-error' ) );
+				errors.push( { text: label + ': ' + $p.data( 'cielohs-error' ), id: $p.attr( 'data-hosting-id' ), create: !! $p.data( 'cielohs-can-create' ) } );
 			} else {
 				pending++;
 			}
@@ -181,7 +219,10 @@
 			$status.append( $( '<p class="cielohs-muted">' ).text( t.noSitesAny || t.noSites ) );
 		}
 		errors.forEach( function ( e ) {
-			$status.append( $( '<p class="cielohs-result is-error">' ).text( e ) );
+			$status.append( $( '<p class="cielohs-result is-error">' ).text( e.text ) );
+			if ( e.create ) {
+				$status.append( createButton( e.id ) );
+			}
 		} );
 	}
 
