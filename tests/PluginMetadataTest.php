@@ -17,7 +17,7 @@ final class PluginMetadataTest extends TestCase {
 
 	public function test_version_is_the_same_everywhere(): void {
 		$version = $this->header( 'Version' );
-		$this->assertMatchesRegularExpression( '/^\d+\.\d+\.\d+$/', $version );
+		$this->assertMatchesRegularExpression( '/^\d+\.\d+\.\d+(-(beta|rc)\.\d+)?$/', $version );
 
 		$this->assertSame( 1, preg_match( "/define\(\s*'CIELOHS_VERSION',\s*'([^']+)'/", $this->main_file(), $m ) );
 		$this->assertSame( $version, $m[1], 'CIELOHS_VERSION must match the Version header' );

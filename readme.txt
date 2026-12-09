@@ -2,7 +2,7 @@
 Contributors: qrussell
 Tags: hosting, whm, cpanel, wordpress, woocommerce
 Requires at least: 6.5
-Tested up to: 6.9
+Tested up to: 7.2
 Requires PHP: 7.4
 Requires Plugins: skyhs-hosting-solution
 Stable tag: 2.0.6
