@@ -13,6 +13,7 @@ final class Cielo_HS_Provisioning {
 	public static function init() {
 		add_filter( 'skyhshoso_new_account_args', array( __CLASS__, 'filter_account_args' ), 10, 2 );
 		add_action( 'wp_ajax_cielohs_free_subdomain', array( __CLASS__, 'ajax_free_subdomain' ) );
+		add_action( 'wp_ajax_cielohs_create_account', array( __CLASS__, 'ajax_create_account' ) );
 
 		// Cielo 1.x behaviour: hosting bought without a domain is set up at
 		// once on a random address. SkyHS creates the hosting record at
@@ -104,6 +105,62 @@ final class Cielo_HS_Provisioning {
 			return;
 		}
 		update_post_meta( $hosting_id, '_skyhshoso_system_domain', $result );
+	}
+
+	/**
+	 * Admin button for a plan that names a cPanel account the server does
+	 * not have (Cielo 1.x saved the name before creating the account):
+	 * create the account on the plan's own address and email the login.
+	 */
+	public static function ajax_create_account() {
+		$hosting_id = Cielo_HS_Access::verify_client_request();
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'Only an administrator can create cPanel accounts.', 'cielo-hosting-solution' ) ), 403 );
+		}
+		$server_id = (int) get_post_meta( $hosting_id, 'skyhshoso_server_id', true );
+		$domain    = Cielo_HS_Access::clean_domain( (string) get_post_meta( $hosting_id, 'skyhshoso_hosting_domain', true ) );
+		if ( ! $server_id || ! $domain ) {
+			wp_send_json_error( array( 'message' => __( 'This plan needs a server and a domain before its account can be created.', 'cielo-hosting-solution' ) ) );
+		}
+		$api = Cielo_HS_WHM::api_for_server( $server_id );
+		if ( is_wp_error( $api ) ) {
+			wp_send_json_error( array( 'message' => $api->get_error_message() ) );
+		}
+		// Only when the named account really is missing, so a working plan is never re-provisioned.
+		$username = (string) get_post_meta( $hosting_id, 'skyhshoso_hosting_username', true );
+		if ( '' !== $username ) {
+			$res = $api->call(
+				'accountsummary',
+				array(
+					'api.version' => 1,
+					'user'        => $username,
+				)
+			);
+			if ( ! is_array( $res ) ) {
+				wp_send_json_error( array( 'message' => __( 'Could not reach the server.', 'cielo-hosting-solution' ) ) );
+			}
+			if ( ! empty( $res['metadata']['result'] ) ) {
+				wp_send_json_error( array( 'message' => __( 'This plan\'s cPanel account already exists.', 'cielo-hosting-solution' ) ) );
+			}
+		}
+		if ( ! add_post_meta( $hosting_id, '_cielohs_auto_setup_lock', time(), true ) ) {
+			wp_send_json_error( array( 'message' => __( 'The account is already being created. Try again in a minute.', 'cielo-hosting-solution' ) ) );
+		}
+		$result = self::setup_on_address( $hosting_id, $domain );
+		delete_post_meta( $hosting_id, '_cielohs_auto_setup_lock' );
+		if ( is_wp_error( $result ) ) {
+			self::log( 'Creating the missing cPanel account for hosting #' . $hosting_id . ' failed: ' . $result->get_error_message() );
+			wp_send_json_error( array( 'message' => $result->get_error_message() ) );
+		}
+		if ( '' !== $username ) {
+			update_post_meta( $hosting_id, '_cielohs_previous_username', $username );
+		}
+		wp_send_json_success(
+			array(
+				/* translators: 1: domain, 2: cPanel username. */
+				'message' => sprintf( __( 'Created the cPanel account %2$s on %1$s and emailed the login to the plan owner.', 'cielo-hosting-solution' ), $domain, (string) get_post_meta( $hosting_id, 'skyhshoso_hosting_username', true ) ),
+			)
+		);
 	}
 
 	/**
