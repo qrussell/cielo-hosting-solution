@@ -5,7 +5,7 @@ Requires at least: 6.5
 Tested up to: 6.9
 Requires PHP: 7.4
 Requires Plugins: skyhs-hosting-solution
-Stable tag: 2.0.5
+Stable tag: 2.0.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -82,6 +82,10 @@ Yes. Every client panel, button and admin tab has its own switch under SkyHS > S
 WHM/cPanel. HestiaCP and WordOps are on the roadmap.
 
 == Changelog ==
+
+= 2.0.6 =
+* Change: the View details window explains what the add-on does, with requirements, installation steps and a FAQ.
+* Change: the author name links to cielohs.cielocloud.org.
 
 = 2.0.5 =
 * Fix: plans linked to a cPanel account that doesn't exist are re-linked to the account that owns their domain, or the error names the missing account.
