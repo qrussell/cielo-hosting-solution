@@ -47,6 +47,52 @@ test:
     - composer test
     - composer lint
 
+# The patched SkyHS build on the skyhs-upstream branch (released by hand as
+# skyhs-X.Y.Z-cielo.N): every PHP file parses, and it still has
+# every SkyHS class, method, hook and meta key Cielo uses.
+skyhs-upstream:
+  stage: check
+  extends: .on_mr_main_tags
+  image: composer:2
+  variables:
+    GIT_DEPTH: "0"
+  cache:
+    key: composer
+    paths: [.composer-cache/]
+    policy: pull
+  script:
+    - git fetch --quiet origin skyhs-upstream
+    - mkdir -p /tmp/skyhs && git archive FETCH_HEAD | tar -x -C /tmp/skyhs
+    - find /tmp/skyhs -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+    - echo "skyhs-upstream parses on PHP $(php -r 'echo PHP_VERSION;')"
+    - composer config cache-dir .composer-cache
+    - composer install --no-progress
+    - SKYHS_DIR=/tmp/skyhs vendor/bin/phpunit --filter SkyHSContractTest
+
+# Early warning for the next SkyHS release: run the patcher and contract tests
+# against the latest SkyHS on wordpress.org. A failure here means Cielo's
+# patches or the SkyHS calls it makes need updating before sites update SkyHS.
+# Informational: allowed to fail (also fails if wordpress.org can't be reached).
+skyhs-latest:
+  stage: check
+  image: composer:2
+  allow_failure: true
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+  cache:
+    key: composer
+    paths: [.composer-cache/]
+    policy: pull
+  script:
+    - wget -q -O /tmp/skyhs.zip https://downloads.wordpress.org/plugin/skyhs-hosting-solution.latest-stable.zip
+    - mkdir -p /tmp/skyhs-latest && unzip -q /tmp/skyhs.zip -d /tmp/skyhs-latest
+    - grep -m1 -i '^[ *]*Version:' /tmp/skyhs-latest/skyhs-hosting-solution/skyhs-hosting-solution.php
+    - composer config cache-dir .composer-cache
+    - composer install --no-progress
+    - SKYHS_DIR=/tmp/skyhs-latest/skyhs-hosting-solution vendor/bin/phpunit --filter 'SkyHS(Patcher|Contract)Test'
+
 # The showcase page (docs/index.html, served by GitHub Pages from main) must
 # show the latest released version: <html data-version> and every hard-coded
 # .js-version span equal the newest v* tag. Not run on tags: the page card for
