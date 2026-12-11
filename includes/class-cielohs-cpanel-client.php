@@ -93,7 +93,7 @@ abstract class Cielo_HS_CPanel_Session {
 
 	/** Path relative to the account's home directory. */
 	protected function relative_to_home( $absolute ) {
-		$rel = preg_replace( '#^/?home[0-9]*/' . preg_quote( $this->user, '#' ) . '/?#', '', (string) $absolute );
+		$rel = preg_replace( '#^/?home[0-9]*/' . preg_quote( $this->user, '#' ) . '(?:/|$)#', '', (string) $absolute );
 		$rel = trim( $rel, '/' );
 		return '' === $rel ? 'public_html' : $rel;
 	}
@@ -573,7 +573,7 @@ final class Cielo_HS_CPanel_Direct extends Cielo_HS_CPanel_Session {
 		$this->token = (string) $token;
 	}
 
-	private function request( $url, array $body = null ) {
+	private function request( $url, ?array $body = null ) {
 		$args = array(
 			'timeout'            => 30,
 			'redirection'        => 0,

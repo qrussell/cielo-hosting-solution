@@ -47,6 +47,120 @@ test:
     - composer test
     - composer lint
 
+# The patched SkyHS build on the skyhs-upstream branch (released by hand as
+# skyhs-X.Y.Z-cielo.N): every PHP file parses, and it still has
+# every SkyHS class, method, hook and meta key Cielo uses.
+skyhs-upstream:
+  stage: check
+  extends: .on_mr_main_tags
+  image: composer:2
+  variables:
+    GIT_DEPTH: "0"
+  cache:
+    key: composer
+    paths: [.composer-cache/]
+    policy: pull
+  script:
+    - git fetch --quiet origin skyhs-upstream
+    - mkdir -p /tmp/skyhs && git archive FETCH_HEAD | tar -x -C /tmp/skyhs
+    - find /tmp/skyhs -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+    - echo "skyhs-upstream parses on PHP $(php -r 'echo PHP_VERSION;')"
+    - composer config cache-dir .composer-cache
+    - composer install --no-progress
+    - SKYHS_DIR=/tmp/skyhs vendor/bin/phpunit --filter SkyHSContractTest
+
+# Cielo inside a real WordPress (wp-phpunit) with WooCommerce and SkyHS active
+# and a MariaDB database: activation patches stock SkyHS, the dashboard tab
+# and panels render through SkyHS's own shortcode, and every AJAX action is
+# called through admin-ajax. SkyHS (and WooCommerce) come from the private
+# lab/wp-test-fixtures project when this job may read it (its CI/CD job token
+# allowlist), otherwise the pinned versions in bin/install-test-plugins.sh
+# from wordpress.org.
+.integration:
+  stage: check
+  image: composer:2
+  services:
+    - name: mariadb:11
+      alias: mysql
+  variables:
+    MARIADB_DATABASE: wordpress_test
+    MARIADB_ROOT_PASSWORD: root
+    WP_TESTS_DB_HOST: mysql
+    WP_TESTS_DB_NAME: wordpress_test
+    WP_TESTS_DB_USER: root
+    WP_TESTS_DB_PASS: root
+  cache:
+    key: composer
+    paths: [.composer-cache/]
+    policy: pull
+  before_script:
+    - docker-php-ext-install mysqli > /dev/null
+    - composer config cache-dir .composer-cache
+    - composer install --no-progress
+    - git clone --quiet --depth 1 "https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/lab/wp-test-fixtures.git" /tmp/fixtures || echo "lab/wp-test-fixtures not readable from this job; using wordpress.org."
+    - bin/install-test-plugins.sh /tmp/fixtures
+    - php tests/Integration/wait-for-db.php
+
+integration:
+  extends: .integration
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/
+  script:
+    - composer test:integration
+
+# The same suite with the real Divi theme active, once with Divi 4 and once
+# with Divi 5 (themes/divi4/Divi.zip and themes/divi5/Divi.zip in the private
+# lab/wp-test-fixtures project), plus tests/Integration/DiviTest.php. Divi is
+# paid, so this runs only in this project; skipped when a zip isn't there.
+integration-divi:
+  extends: .integration
+  parallel:
+    matrix:
+      - DIVI: ["divi4", "divi5"]
+  rules:
+    - if: $CI_PROJECT_PATH != "lab/cielo-hosting-solution"
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/
+  variables:
+    CIELO_TEST_THEME: Divi
+  script:
+    - |
+      if [ ! -f "/tmp/fixtures/themes/${DIVI}/Divi.zip" ]; then
+        echo "No themes/${DIVI}/Divi.zip in lab/wp-test-fixtures: nothing to test."
+        exit 0
+      fi
+    - unzip -q -o "/tmp/fixtures/themes/${DIVI}/Divi.zip" -d vendor/johnpbloch/wordpress-core/wp-content/themes/
+    - grep -m1 "^Version" vendor/johnpbloch/wordpress-core/wp-content/themes/Divi/style.css
+    - composer test:integration
+
+# Early warning for the next SkyHS release: run the patcher and contract tests
+# against the latest SkyHS on wordpress.org. A failure here means Cielo's
+# patches or the SkyHS calls it makes need updating before sites update SkyHS.
+# Informational: allowed to fail (also fails if wordpress.org can't be reached).
+skyhs-latest:
+  stage: check
+  image: composer:2
+  allow_failure: true
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+  cache:
+    key: composer
+    paths: [.composer-cache/]
+    policy: pull
+  script:
+    - wget -q -O /tmp/skyhs.zip https://downloads.wordpress.org/plugin/skyhs-hosting-solution.latest-stable.zip
+    - mkdir -p /tmp/skyhs-latest && unzip -q /tmp/skyhs.zip -d /tmp/skyhs-latest
+    - grep -m1 -i '^[ *]*Version:' /tmp/skyhs-latest/skyhs-hosting-solution/skyhs-hosting-solution.php
+    - composer config cache-dir .composer-cache
+    - composer install --no-progress
+    - SKYHS_DIR=/tmp/skyhs-latest/skyhs-hosting-solution vendor/bin/phpunit --filter 'SkyHS(Patcher|Contract)Test'
+
 # The showcase page (docs/index.html, served by GitHub Pages from main) must
 # show the latest released version: <html data-version> and every hard-coded
 # .js-version span equal the newest v* tag. Not run on tags: the page card for
