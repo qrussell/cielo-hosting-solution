@@ -573,7 +573,7 @@ final class Cielo_HS_CPanel_Direct extends Cielo_HS_CPanel_Session {
 		$this->token = (string) $token;
 	}
 
-	private function request( $url, array $body = null ) {
+	private function request( $url, ?array $body = null ) {
 		$args = array(
 			'timeout'            => 30,
 			'redirection'        => 0,

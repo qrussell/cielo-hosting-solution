@@ -56,9 +56,17 @@ class DashboardTest extends Cielo_TestCase {
 		$this->assertStringContainsString( 'Plan of ' . $owner, $this->dashboard( Cielo_HS_Client_Tab::TAB ) );
 	}
 
+	/**
+	 * SkyHS itself sends logged-out visitors to the login page, so this
+	 * calls Cielo's tab and menu hooks directly.
+	 */
 	public function test_logged_out_visitors_get_no_cielo_content() {
+		$this->hosting( $this->client() );
 		wp_set_current_user( 0 );
-		$this->assertStringNotContainsString( 'cielohs-all-sites', $this->dashboard( Cielo_HS_Client_Tab::TAB ) );
+		ob_start();
+		do_action( 'skyhshoso_dashboard_tab_' . Cielo_HS_Client_Tab::TAB );
+		$this->assertSame( '', trim( ob_get_clean() ) );
+		$this->assertNotContains( Cielo_HS_Client_Tab::TAB, wp_list_pluck( SkyHSHOSO_Customize::get_dashboard_nav_items(), 'id' ) );
 	}
 
 	public function test_tab_switched_off_in_settings() {

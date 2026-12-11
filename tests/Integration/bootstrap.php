@@ -74,6 +74,10 @@ tests_add_filter(
 		$GLOBALS['wp_roles'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		wp_roles();
 		skyhshoso_hosting_solution_activate();
+		// SkyHS makes its cPanel cache table on admin_init rather than on activation.
+		if ( class_exists( 'SkyHSHOSO_CPanel_Sync' ) ) {
+			SkyHSHOSO_CPanel_Sync::instance()->maybe_create_table();
+		}
 	}
 );
 
