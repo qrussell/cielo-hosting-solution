@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- Unit tests (no WordPress needed). The integration tests have their own file: phpunit-integration.xml.dist. -->
 <phpunit bootstrap="tests/bootstrap.php" colors="true">
     <testsuites>
         <testsuite name="plugin">
             <directory suffix="Test.php">tests</directory>
+            <exclude>tests/Integration</exclude>
         </testsuite>
     </testsuites>
 </phpunit>

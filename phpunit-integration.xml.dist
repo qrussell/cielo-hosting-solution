@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Integration tests: Cielo inside a real WordPress with WooCommerce and SkyHS
+  active and a real database. Run with composer test:integration after
+  bin/install-test-plugins.sh. See tests/README.md.
+-->
+<phpunit bootstrap="tests/Integration/bootstrap.php" colors="true" backupGlobals="false">
+    <testsuites>
+        <testsuite name="integration">
+            <directory suffix="Test.php">tests/Integration</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>
